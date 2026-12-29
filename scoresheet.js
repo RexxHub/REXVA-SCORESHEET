@@ -3,7 +3,7 @@ const Scoresheet = (() => {
 const $ = id => document.getElementById(id);
 let school = {}, classes = [], cur, tab = "scores", reports;
 const check = r => { if (r.error) { alert(r.error.message); throw r.error; } return r.data; };
-const period = () => [school.session, school.term, school.ca].join("|");
+const period = () => [school.session || "", school.term || "", school.ca || ""].join("|");
 const senior = () => /10|11|12|SS/i.test(cur.name);
 const grade = p => (senior() ? [[80,"A1"],[70,"B2"],[65,"B3"],[60,"C4"],[55,"C5"],[50,"C6"],[45,"D7"],[40,"E8"],[0,"F9"]] : [[80,"A"],[70,"B"],[60,"C"],[50,"P"],[0,"F"]]).find(x => p >= x[0])[1];
 const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
@@ -45,20 +45,134 @@ async function scores(sub) {
   if (me.role !== "admin") { const a = check(await sb.from("ss_assignments").select("subject").eq("class_id", cur.id).eq("teacher_id", me.id)); subs = a.map(x => x.subject); }
   sub = sub || subs[0];
   if (!sub) return $("view").innerHTML = "<p>No subject assigned to you in this class.</p>";
-  const rows = await marks(), val = (n, k) => rows.find(r => r.student === n && r.subject === sub && r.comp === k)?.value ?? "";
-  $("view").innerHTML = `<select id="sub" aria-label="Subject">${opts(subs.map(s => [s, s]), sub)}</select><form id="f" class="card tbl"><table><tr><th>Student</th>${d.comps.map(c => `<th>${esc(c.n)} (${esc(c.m)})</th>`).join("")}</tr>
-  ${(d.students || []).map(s => `<tr><td>${esc(s.n)}</td>${d.comps.map(c => `<td><input type="number" step="any" min="0" max="${esc(c.m)}" data-n="${esc(s.n)}" data-k="${esc(c.k)}" value="${val(s.n, c.k)}"></td>`).join("")}</tr>`).join("")}</table><button class="btn primary">Save marks</button></form>`;
-  $("sub").onchange = e => scores(e.target.value);
-  $("f").onsubmit = async e => {
-    e.preventDefault(); const up = [];
-    for (const i of $("f").querySelectorAll("input")) {
-      const key = { class_id: cur.id, period: period(), student_id: idOf(i.dataset.n), subject: sub, comp: i.dataset.k };
-      if (i.value !== "") up.push({ ...key, value: +i.value });
-      else if (val(i.dataset.n, key.comp) !== "") check(await sb.from("ss_scores").delete().match(key));
-    }
-    if (up.length) check(await sb.from("ss_scores").upsert(up));
-    alert("Marks saved"); scores(sub);
+  const rows = await marks();
+  const savedMap = new Map();
+  rows.filter(r => r.subject === sub).forEach(r => savedMap.set(`${r.student}|${r.comp}`, String(r.value)));
+  const val = (n, k) => savedMap.get(`${n}|${k}`) ?? "";
+
+  $("view").innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px;">
+    <select id="sub" aria-label="Subject" style="margin:0;">${opts(subs.map(s => [s, s]), sub)}</select>
+    <button type="button" class="btn" id="btnUndo" disabled title="Undo (Ctrl+Z)">Undo</button>
+    <button type="button" class="btn" id="btnRedo" disabled title="Redo (Ctrl+Y)">Redo</button>
+    <span id="saveStatus" style="font-size:0.9em;font-weight:500;color:#666;margin-left:auto;">All changes saved</span>
+  </div>
+  <form id="f" class="card tbl"><table><tr><th>Student</th>${d.comps.map(c => `<th>${esc(c.n)} (${esc(c.m)})</th>`).join("")}</tr>
+  ${(d.students || []).map(s => `<tr><td>${esc(s.n)}</td>${d.comps.map(c => `<td><input type="number" step="any" min="0" max="${esc(c.m)}" data-n="${esc(s.n)}" data-k="${esc(c.k)}" value="${esc(val(s.n, c.k))}"></td>`).join("")}</tr>`).join("")}</table></form>`;
+
+  const statusEl = $("saveStatus"), btnUndo = $("btnUndo"), btnRedo = $("btnRedo");
+  const undoStack = [], redoStack = [];
+  let saveTimer = null;
+
+  const updateHistoryUI = () => {
+    btnUndo.disabled = undoStack.length === 0;
+    btnRedo.disabled = redoStack.length === 0;
   };
+
+  const persistSingleCell = async (input) => {
+    const n = input.dataset.n, k = input.dataset.k, mapKey = `${n}|${k}`;
+    const raw = input.value.trim(), prevSaved = savedMap.get(mapKey) ?? "";
+    if (raw === prevSaved) return;
+
+    const maxVal = parseFloat(input.max);
+    if (raw !== "" && (isNaN(+raw) || +raw < 0 || (!isNaN(maxVal) && +raw > maxVal))) {
+      statusEl.textContent = `Invalid score (0 - ${maxVal})`;
+      statusEl.style.color = "#d93025";
+      return;
+    }
+
+    statusEl.textContent = "Saving...";
+    statusEl.style.color = "#b06000";
+
+    const key = { class_id: cur.id, period: period(), student_id: idOf(n), subject: sub, comp: k };
+    let res;
+    if (raw !== "") {
+      res = await sb.from("ss_scores").upsert({ ...key, value: +raw }, { onConflict: "class_id,period,student_id,subject,comp" });
+    } else {
+      res = await sb.from("ss_scores").delete().match(key);
+    }
+
+    if (res.error) {
+      statusEl.textContent = "Save failed: " + res.error.message;
+      statusEl.style.color = "#d93025";
+    } else {
+      if (raw !== "") savedMap.set(mapKey, raw);
+      else savedMap.delete(mapKey);
+      statusEl.textContent = "Saved";
+      statusEl.style.color = "#188038";
+    }
+  };
+
+  const queueSave = (input) => {
+    statusEl.textContent = "Unsaved changes...";
+    statusEl.style.color = "#b06000";
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => persistSingleCell(input), 600);
+  };
+
+  const recordChange = (input) => {
+    const mapKey = `${input.dataset.n}|${input.dataset.k}`;
+    const oldVal = input.dataset.lastCommitted ?? (savedMap.get(mapKey) ?? "");
+    const newVal = input.value.trim();
+    if (oldVal !== newVal) {
+      undoStack.push({ n: input.dataset.n, k: input.dataset.k, oldVal, newVal });
+      redoStack.length = 0;
+      input.dataset.lastCommitted = newVal;
+      updateHistoryUI();
+    }
+  };
+
+  const applyHistory = async (action, isUndo) => {
+    const targetVal = isUndo ? action.oldVal : action.newVal;
+    const input = $("f").querySelector(`input[data-n="${CSS.escape(action.n)}"][data-k="${CSS.escape(action.k)}"]`);
+    if (!input) return;
+    input.value = targetVal;
+    input.dataset.lastCommitted = targetVal;
+    input.focus();
+    updateHistoryUI();
+    await persistSingleCell(input);
+  };
+
+  const doUndo = async () => {
+    if (!undoStack.length) return;
+    const action = undoStack.pop();
+    redoStack.push(action);
+    await applyHistory(action, true);
+  };
+
+  const doRedo = async () => {
+    if (!redoStack.length) return;
+    const action = redoStack.pop();
+    undoStack.push(action);
+    await applyHistory(action, false);
+  };
+
+  $("f").querySelectorAll("input").forEach(inp => {
+    inp.dataset.lastCommitted = inp.value;
+    inp.addEventListener("input", () => queueSave(inp));
+    inp.addEventListener("change", () => {
+      clearTimeout(saveTimer);
+      recordChange(inp);
+      persistSingleCell(inp);
+    });
+    inp.addEventListener("keydown", e => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        clearTimeout(saveTimer);
+        recordChange(inp);
+        e.shiftKey ? doRedo() : doUndo();
+      } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        clearTimeout(saveTimer);
+        recordChange(inp);
+        doRedo();
+      }
+    });
+  });
+
+  btnUndo.onclick = doUndo;
+  btnRedo.onclick = doRedo;
+  $("sub").onchange = e => { clearTimeout(saveTimer); scores(e.target.value); };
+  $("f").onsubmit = e => e.preventDefault();
 }
 function setup() {
   const d = cur?.data || {}, comps = d.comps || [{k:"ha",n:"H/A",m:5},{k:"cw",n:"C/W",m:2},{k:"as",n:"ASS",m:2},{k:"nt",n:"NOTE",m:1},{k:"cat",n:"CAT1",m:10}];
@@ -115,7 +229,6 @@ const saveClass = async () => check(await sb.from("ss_classes").update({ data: {
 const saveSchool = async () => check(await sb.from("ss_school").upsert({ id: 1, data: school }));
 const title = s => String(s || "").toLowerCase().replace(/(^|[\s-])\S/g, x => x.toUpperCase());
 const sig = src => /^data:image\//.test(src || "") ? `<img src="${esc(src)}" alt="Signature" style="height:40px">` : "";
-
 reports = async function (mock) {
   const d = cur.data, rows = await marks(), admin = me.role === "admin";
   const total = d.comps.reduce((a, c) => a + +c.m, 0), mc = d.comps.find(c => c.k === (school.mockSrc || "cat")), cert = school.cert || {};
@@ -138,10 +251,12 @@ reports = async function (mock) {
       <p class="cres">The result is as stated below:</p><table class="ct"><thead><tr><th>S/N</th><th>SUBJECTS</th><th>GRADE</th></tr></thead><tbody>${list}</tbody></table>
       <div class="cfoot"><div>${sig(cert.sig)}<b>${esc(cert.coord || "COORDINATOR")}</b></div><div><span class="cdate">${esc(cert.date)}</span><b>DATE</b></div></div></section>`;
     const avg = sum / n, rem = d.rem?.[s.n] || autoRemark(grade(avg), s.n);
-    return `<section class="card slip tbl"><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><h3>Report slip: ${esc(s.n)}</h3><p>${esc(cur.name)}, ${esc(school.session)}, ${esc(school.term)} term</p>
-      <table><tr><th>Subject</th>${d.comps.map(c => `<th>${esc(c.n)}</th>`).join("")}<th>Total (${total})</th><th>Grade</th></tr>${list}</table><p>Average ${avg.toFixed(1)}%, grade ${grade(avg)}</p>
-      <label>Remark<textarea data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea></label>
-      <p>Class teacher: ${esc(d.teacher)} ${sig(d.rsig)}</p><p>${esc(school.coordDesig || "Coordinator")}: ${sig(school.coordSig)}</p></section>`;
+    const det = (l, v) => `<div><span>${l}</span><b>${esc(v)}</b></div>`;
+    return `<section class="sheet"><div class="in"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p></div><h3>Score Sheet</h3>
+      <h4>Student details</h4><div class="det">${det("Name", s.n)}${det("Class", cur.name)}${det("Session", school.session)}${det("Term", school.term)}${det("Assessment", school.ca)}${det("Average", avg.toFixed(1) + "%")}</div>
+      <h4>Score details</h4><div class="tbl"><table><tr><th>Subject</th>${d.comps.map(c => `<th>${esc(c.n)}<br>${esc(c.m)}</th>`).join("")}<th>Total<br>${total}</th><th>Grade</th></tr>${list}</table></div>
+      <p><b>Overall grade: ${grade(avg)}</b></p><label>Remark<textarea data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea></label>
+      <div class="sg"><p>Class teacher: ${esc(d.teacher)}<br>${sig(d.rsig)}</p><p>${esc(school.coordDesig || "Coordinator")}<br>${sig(school.coordSig)}</p></div></div></section>`;
   }).join("");
   const field = (id, label, value) => `<label>${label}<input id="${id}" value="${esc(value)}"></label>`;
   const panel = !admin ? "" : `<div class="card no-print">${mock ? field("x_exam", "Examination name", exam) + field("x_date", "Certificate date", cert.date) + field("x_coord", "Signer", cert.coord || "COORDINATOR") + `<label>Signer signature<input type="file" accept="image/*" id="x_sig"></label>`
@@ -160,7 +275,6 @@ reports = async function (mock) {
     await saveSchool(); alert("Saved"); reports(mock);
   };
 };
-
 
 async function backup() {
   const get = async t => check(await sb.from(t).select("*").range(0, 999));

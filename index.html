@@ -3,19 +3,20 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="no-referrer">
 <title>Sign in to REXVA SCORESHEET · Online</title><link rel="icon" type="image/png" href="brand/favicon.png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css">
+<link rel="stylesheet" href="app.css">
 </head><body>
 <header class="topbar no-print"><div class="inner"><a class="brand" href="#/"><img class="logo" src="brand/logo.png" alt=""><span class="brand-copy"><em>REXVA SCORESHEET</em><small>Result workspace</small></span></a><div class="nav-label">WORKSPACE</div><nav id="nav"></nav><div class="who" id="who"></div></div></header>
 <header class="workspacebar no-print" aria-label="Online workspace status"><div class="inner"><strong class="workspace-title" id="workspaceTitle">Online workspace</strong><div class="online-ready" role="status"><i aria-hidden="true"></i><span>Online-ready</span></div></div></header>
 <main id="app"></main>
-<footer class="sitefooter mainfoot no-print"><div class="inner"><span class="fbrand"><img class="logo" src="brand/logo.png" alt="" width="22" height="22"><span>&copy; <span id="yr"></span> Rexx Hub</span></span><span class="fmeta"><span>REXVA online edition</span> &middot; <a href="https://rexxhub.xyz" target="_blank" rel="noopener noreferrer">About us</a></span></div></footer>
+<footer class="sitefooter mainfoot no-print"><div class="inner"><span class="fbrand"><img class="logo" src="brand/logo.png" alt="" width="22" height="22"><span>&copy; <span id="yr"></span> Rexx Hub</span></span><span class="fmeta"><span>REXVA SCORESHEET</span> &middot; <a href="https://rexxhub.xyz" target="_blank" rel="noopener noreferrer">About us</a></span></div></footer>
 <div id="printArea"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <link rel="stylesheet" href="cert.css">
 <script src="students.js"></script>
 <script src="scoresheet.js"></script>
 <script>
-const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
-const SUPABASE_KEY = "YOUR-PUBLISHABLE-KEY"
+const SUPABASE_URL = "https://dvzpqcnyoznswjjpftop.supabase.co"
+const SUPABASE_KEY = "sb_publishable_A0Yp0oYKTZ6q_LsdR4nvJw_eOLXg3Jn"
 try { if (top !== self) top.location = self.location; } catch (e) { document.body.innerHTML = ""; }
 document.getElementById("yr").textContent = new Date().getFullYear();
 const store = { _s() { try { return localStorage.getItem("rx_keep") === "1" ? localStorage : sessionStorage; } catch (e) { return sessionStorage; } },
@@ -41,7 +42,7 @@ async function all(table, sel, f) {
 }
 const EYE1 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYE0 = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17.94 17.94A10.94 10.94 0 0 1 12 19c-7 0-11-7-11-7a19.8 19.8 0 0 1 5.06-5.94M9.9 4.24A10.9 10.9 0 0 1 12 4c7 0 11 7 11 7a19.9 19.9 0 0 1-3.17 4.19M14.12 14.12a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/></svg>';
-const FOOT = `<footer class="sitefooter"><div class="inner"><span class="fbrand"><img class="logo" src="brand/logo.png" alt="" width="22" height="22"><span>&copy; ${new Date().getFullYear()} Rexx Hub</span></span><span class="fmeta"><span>REXVA online edition</span> &middot; <a href="https://rexxhub.xyz" target="_blank" rel="noopener noreferrer">About us</a></span></div></footer>`;
+const FOOT = `<footer class="sitefooter"><div class="inner"><span class="fbrand"><img class="logo" src="brand/logo.png" alt="" width="22" height="22"><span>&copy; ${new Date().getFullYear()} Rexx Hub</span></span><span class="fmeta"><span>REXVA SCORESHEET </span> &middot; <a href="https://rexxhub.xyz" target="_blank" rel="noopener noreferrer">About us</a></span></div></footer>`;
 const REL = ["Mother", "Father", "Guardian", "Other"].map(r => `<option>${r}</option>`).join("");
 const normId = s => String(s || "").toLowerCase().replace(/[\s-]/g, "");
 const okPw = p => p.length >= 10 && /[a-z]/i.test(p) && /\d/.test(p);
@@ -67,7 +68,8 @@ const noteFail = clear => { try { let f = JSON.parse(localStorage.getItem("rx_fa
 async function loadMe() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return (me = null);
-  const { data } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  const { data, error: pe } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
+  window.profileError = pe ? `${pe.code || ""} ${pe.message}` : "";
   return (me = data);
 }
 async function signOut(msg) {
@@ -177,6 +179,7 @@ function loginView(msg, ok) {
     if (error) { noteFail(); return say(/confirm/i.test(error.message) ? error.message : "Wrong email or password."); }
     if (roleSel.value === "parent") location.hash = document.getElementById("portal").value === "scoresheet" ? "/scoresheet" : "/";
     noteFail(true); me = null; await loadMe();
+    if (!me) return signOut(`Signed in, but your profile could not be read. ${window.profileError || "No session was kept by the browser."}`);
     const pick = document.getElementById("role").value;
     if (me && me.role !== pick) { const an = me.role === "admin" ? "an" : "a"; return signOut(`This is ${an} ${me.role} account. Choose "I am ${an} ${me.role}" and sign in again.`); }
     last = Date.now(); route();
@@ -754,4 +757,5 @@ setInterval(() => {   // auto sign-out: parents after 15 minutes idle, staff aft
   }
 }, 5000);
 route();
-</script><script src="clock.js"></script></body></html>
+</script><script src="clock.js"></script><script src="app.js"></script>
+</body></html>
