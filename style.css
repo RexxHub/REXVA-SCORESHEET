@@ -137,7 +137,7 @@ input[type=file] { font: inherit; }
 .tablewrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; }
 th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
-th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: #F1F5F9; }
+th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: #FFFFFF; background: var(--primary); border-bottom: 2px solid var(--primary-dark); }
 tr:last-child td { border-bottom: 0; }
 tbody tr { transition: background .15s; }
 tbody tr:hover { background: #F8FAFC; }
@@ -483,7 +483,7 @@ body:not(.examing) .shell { display: grid; grid-template-columns: 248px minmax(0
 /* ---------- Fix vertical and horizontal scrolling on the scoresheet table ---------- */
 html, body, #app, #view { height: auto !important; min-height: 100vh; overflow-y: auto !important; overflow-x: visible !important; }
 .card.tbl { max-height: 75vh; overflow-y: auto !important; overflow-x: auto !important; position: relative; }
-.card.tbl table th { position: sticky; top: 0; z-index: 2; background: #F1F5F9; }
+.card.tbl table th { position: sticky; top: 0; z-index: 2; background: var(--primary); color: #FFFFFF; border-bottom: 2px solid var(--primary-dark); }
 @media print {
   html, body, #app, #view, .card, .tbl { display: block !important; position: static !important; height: auto !important; max-height: none !important; min-height: 0 !important; overflow: visible !important; box-shadow: none !important; background: #fff !important; margin: 0 !important; padding: 0 !important; }
   .no-print, .tabs, button, select { display: none !important; }
@@ -536,3 +536,12 @@ body.authmode .authfoot .sitefooter { background: transparent !important; border
 body.authmode .authfoot .sitefooter .inner { display: flex; align-items: center; justify-content: center; gap: 10px; max-width: 1120px; margin: 0 auto; font-size: 0.82rem; }
 body.authmode .authfoot .fbrand { color: #d1d5db; font-weight: 700; }
 body.authmode .authfoot .fbrand em { color: #e8a24a; font-style: normal; }
+/* Print: restore light table header so printed sheets use less ink */
+@media print {
+  th,
+  .card.tbl table th {
+    background: #F1F5F9 !important;
+    color: var(--ink) !important;
+    border-bottom: 1px solid var(--line) !important;
+  }
+}
