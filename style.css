@@ -1057,3 +1057,191 @@ html, body, #app, #view {
     print-color-adjust: exact !important;
   }
 }
+/* =========================================================
+   LIGHT & DARK MODE THEME VARIABLES
+   ========================================================= */
+:root {
+  --bg-page: #f4f6f9;
+  --bg-card: #ffffff;
+  --bg-input: #ffffff;
+  --bg-th: #f1f5f9;
+  --text-main: #0f172a;
+  --text-muted: #475569;
+  --border-color: #cbd5e1;
+  --border-subtle: #e2e8f0;
+  --accent-primary: #1e3a8a;
+  --accent-hover: #172554;
+  --accent-gold: #b45309;
+  --focus-ring: rgba(30, 58, 138, 0.2);
+}
+
+body.dark-mode {
+  --bg-page: #0f1115;
+  --bg-card: #181b20;
+  --bg-input: #22262e;
+  --bg-th: #1f242d;
+  --text-main: #f1f5f9;
+  --text-muted: #94a3b8;
+  --border-color: #333a48;
+  --border-subtle: #262b36;
+  --accent-primary: #3b82f6;
+  --accent-hover: #2563eb;
+  --accent-gold: #d97706;
+  --focus-ring: rgba(59, 130, 246, 0.25);
+}
+
+/* =========================================================
+   SURFACES, INPUTS & SCROLLING
+   ========================================================= */
+html, body, #app, #view {
+  height: auto !important;
+  min-height: 100vh;
+  overflow-y: auto !important;
+  overflow-x: visible !important;
+  background-color: var(--bg-page) !important;
+  color: var(--text-main) !important;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.card, .slip {
+  background-color: var(--bg-card) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-subtle) !important;
+}
+
+.tabs {
+  border-bottom: 1px solid var(--border-subtle);
+  padding-bottom: 6px;
+  margin-bottom: 16px;
+}
+
+.tabs a {
+  color: var(--text-muted) !important;
+  font-weight: 500;
+  padding: 6px 12px;
+  border-radius: 6px;
+  text-decoration: none;
+}
+
+.tabs a.on {
+  background-color: var(--accent-primary) !important;
+  color: #ffffff !important;
+}
+
+.card.tbl {
+  max-height: 75vh;
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  position: relative;
+}
+
+.card.tbl table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--bg-th) !important;
+  color: var(--text-main) !important;
+  border-bottom: 2px solid var(--accent-gold) !important;
+}
+
+.card.tbl table td {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+
+input, select, textarea {
+  background-color: var(--bg-input) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 6px;
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: none !important;
+  border-color: var(--accent-primary) !important;
+  box-shadow: 0 0 0 3px var(--focus-ring) !important;
+}
+
+.btn {
+  background-color: var(--bg-card) !important;
+  color: var(--text-main) !important;
+  border: 1px solid var(--border-color) !important;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.btn.primary {
+  background-color: var(--accent-primary) !important;
+  color: #ffffff !important;
+  border-color: var(--accent-primary) !important;
+}
+
+.btn.primary:hover {
+  background-color: var(--accent-hover) !important;
+}
+
+/* =========================================================
+   SEGMENTED LIGHT / DARK PILL SWITCH
+   ========================================================= */
+.theme-pill {
+  margin-left: auto;
+  display: inline-flex;
+  background-color: var(--bg-th);
+  border: 1px solid var(--border-color);
+  border-radius: 999px;
+  padding: 3px;
+  cursor: pointer;
+  user-select: none;
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.theme-pill span {
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--text-muted);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.theme-pill span.active {
+  background-color: var(--accent-primary);
+  color: #ffffff;
+}
+
+/* =========================================================
+   PRINT OVERRIDES (ALWAYS CRISP WHITE PAPER)
+   ========================================================= */
+@media print {
+  html, body, #app, #view, .card, .tbl {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print, .tabs, .theme-pill, button, select {
+    display: none !important;
+  }
+
+  .slip, .cert {
+    display: block !important;
+    visibility: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
