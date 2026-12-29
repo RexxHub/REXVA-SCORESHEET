@@ -238,3 +238,78 @@ grant execute on function import_exam_sync(text,text,jsonb) to anon, authenticat
 -- ONE-TIME: choose a long secret (20+ random characters), put it here, run this line, then type the SAME secret
 -- in the offline app: Admin > Sync online > Sync key. Change the text between the quotes first!
 -- insert into settings(key,value) values('sync_key_hash', encode(sha256(convert_to('PUT-YOUR-LONG-SECRET-HERE','utf8')),'hex')) on conflict (key) do update set value=excluded.value;
+-- Run once in Supabase > SQL Editor, after schema.sql and upgrade_parent_portal.sql. Adds scoresheet students only.
+create table if not exists ss_students(
+  id bigint generated always as identity primary key,
+  login_id text not null check (length(login_id) between 4 and 40),
+  name text not null check (length(name) between 1 and 80),
+  sex text not null default 'M' check (sex in ('M','F')),
+  class_name text not null check (length(class_name) between 1 and 40),
+  active boolean not null default true,
+  created_at timestamptz not null default now());
+create unique index if not exists ss_students_login on ss_students (norm_id(login_id));
+alter table ss_students enable row level security;
+drop policy if exists sss_admin on ss_students;
+create policy sss_admin on ss_students for all using (is_admin()) with check (is_admin());
+
+-- New Login ID for one student. Parents already approved for the old ID are approved for the new one.
+create or replace function ss_reissue(sid bigint, new_id text) returns void language plpgsql security definer set search_path=public as $$
+declare old_key text;
+begin
+  if not is_admin() then raise exception 'Admins only'; end if;
+  select norm_id(login_id) into old_key from ss_students where id = sid;
+  update ss_students set login_id = new_id where id = sid;
+  insert into parent_links(parent_id, student_key, student_id_typed, child_name, relation, status, decided_at)
+    select parent_id, norm_id(new_id), new_id, child_name, relation, status, decided_at
+    from parent_links where student_key = old_key and status = 'approved'
+    on conflict (parent_id, student_key) do nothing;
+end $$;
+revoke all on function ss_reissue(bigint, text) from public, anon;
+grant execute on function ss_reissue(bigint, text) to authenticated;
+-- Run once in Supabase > SQL Editor. Adds one table; changes nothing else.
+create table if not exists ss_releases(
+  class_name text not null, session text not null, term text not null,
+  published_at timestamptz not null default now(),
+  primary key (class_name, session, term));
+alter table ss_releases enable row level security;
+drop policy if exists ssr_admin on ss_releases;
+create policy ssr_admin on ss_releases for all using (is_admin()) with check (is_admin());
+-- Run once, after ss_students.sql and publish_results.sql. Adds scoresheet tables only.
+create table if not exists ss_school(id int primary key default 1 check (id=1), data jsonb not null default '{}');
+create table if not exists ss_classes(id uuid primary key default gen_random_uuid(), name text not null unique, data jsonb not null default '{}');
+create table if not exists ss_assignments(class_id uuid references ss_classes on delete cascade, subject text, teacher_id uuid references profiles(id) on delete cascade, primary key(class_id,subject));
+create table if not exists ss_scores(class_id uuid references ss_classes on delete cascade, period text, student_id bigint references ss_students on delete cascade,
+  subject text, comp text, value numeric not null check (value>=0), primary key(class_id,period,student_id,subject,comp));
+create or replace function ss_staff() returns boolean language sql security definer stable set search_path=public as
+$$ select exists(select 1 from profiles where id=auth.uid() and role in ('admin','teacher') and status='approved') $$;
+create or replace function ss_teaches(cid uuid, subj text) returns boolean language sql security definer stable set search_path=public as
+$$ select ss_staff() and exists(select 1 from ss_assignments where teacher_id=auth.uid() and class_id=cid and (subj is null or subject=subj)) $$;
+do $$ declare t text; begin
+  foreach t in array array['ss_school','ss_classes','ss_assignments','ss_scores'] loop
+    execute format('alter table %I enable row level security', t);
+    execute format('drop policy if exists %I on %I', t||'_admin', t);
+    execute format('create policy %I on %I for all using (is_admin()) with check (is_admin())', t||'_admin', t);
+  end loop; end $$;
+drop policy if exists ssc_read on ss_school; create policy ssc_read on ss_school for select using (ss_staff());
+drop policy if exists sscl_read on ss_classes; create policy sscl_read on ss_classes for select using (ss_teaches(id,null));
+drop policy if exists ssa_read on ss_assignments; create policy ssa_read on ss_assignments for select using (teacher_id=auth.uid() and ss_staff());
+drop policy if exists sss_teacher on ss_students; create policy sss_teacher on ss_students for select using
+  (active and exists(select 1 from ss_classes c where c.name=ss_students.class_name and ss_teaches(c.id,null)));
+drop policy if exists ssm_teacher on ss_scores; create policy ssm_teacher on ss_scores for all using (ss_teaches(class_id,subject)) with check (ss_teaches(class_id,subject));
+-- Run once, after ss_scores.sql. Parents read only published results of their approved children.
+create or replace function ss_parent_results() returns jsonb language sql security definer stable set search_path=public as $$
+  select coalesce(jsonb_agg(x.j order by x.at desc), '[]') from (
+    select r.published_at as at, jsonb_build_object(
+      'key', norm_id(s.login_id), 'student', s.name, 'class', c.name, 'session', r.session, 'term', r.term,
+      'ca', split_part(m.period,'|',3), 'school', (select data from ss_school where id=1),
+      'data', jsonb_build_object('comps', c.data->'comps', 'subjects', c.data->'subjects', 'teacher', c.data->'teacher', 'rsig', c.data->'rsig',
+                                 'rem', jsonb_build_object(s.name, c.data->'rem'->s.name)),
+      'rows', jsonb_agg(jsonb_build_object('student', s.name, 'subject', m.subject, 'comp', m.comp, 'value', m.value))) as j
+    from ss_students s
+    join ss_scores m on m.student_id = s.id
+    join ss_classes c on c.id = m.class_id
+    join ss_releases r on r.class_name = c.name and r.session = trim(split_part(m.period,'|',1)) and r.term = upper(trim(split_part(m.period,'|',2)))
+    where is_parent() and s.active and norm_id(s.login_id) in (select my_children())
+    group by s.id, c.id, r.class_name, r.session, r.term, r.published_at, m.period) x $$;
+revoke all on function ss_parent_results() from public, anon;
+grant execute on function ss_parent_results() to authenticated;

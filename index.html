@@ -1,10 +1,10 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://*.supabase.co; object-src 'none'; base-uri 'self'; form-action 'self'"><meta name="referrer" content="no-referrer">
-<title>Sign in to REXVA CBT · Online</title><link rel="icon" type="image/png" href="brand/favicon.png">
+<title>Sign in to REXVA SCORESHEET · Online</title><link rel="icon" type="image/png" href="brand/favicon.png">
 <link rel="stylesheet" href="style.css"><link rel="stylesheet" href="online.css">
 </head><body>
-<header class="topbar no-print"><div class="inner"><a class="brand" href="#/"><img class="logo" src="brand/logo.png" alt=""><span class="brand-copy"><em>REXVA CBT</em><small>Result workspace</small></span></a><div class="nav-label">WORKSPACE</div><nav id="nav"></nav><div class="who" id="who"></div></div></header>
+<header class="topbar no-print"><div class="inner"><a class="brand" href="#/"><img class="logo" src="brand/logo.png" alt=""><span class="brand-copy"><em>REXVA SCORESHEET</em><small>Result workspace</small></span></a><div class="nav-label">WORKSPACE</div><nav id="nav"></nav><div class="who" id="who"></div></div></header>
 <header class="workspacebar no-print" aria-label="Online workspace status"><div class="inner"><strong class="workspace-title" id="workspaceTitle">Online workspace</strong><div class="online-ready" role="status"><i aria-hidden="true"></i><span>Online-ready</span></div></div></header>
 <main id="app"></main>
 <footer class="sitefooter mainfoot no-print"><div class="inner"><span class="fbrand"><img class="logo" src="brand/logo.png" alt="" width="22" height="22"><span>&copy; <span id="yr"></span> Rexx Hub</span></span><span class="fmeta"><span>REXVA online edition</span> &middot; <a href="https://rexxhub.xyz" target="_blank" rel="noopener noreferrer">About us</a></span></div></footer>
@@ -14,8 +14,8 @@
 <script src="students.js"></script>
 <script src="scoresheet.js"></script>
 <script>
-const SUPABASE_URL = "https://brcaydunjflrdayjmabv.supabase.co"
-const SUPABASE_KEY = "sb_publishable_KCxBLObSfNJCPAdtRvPQoA_UiKYChp_"
+const SUPABASE_URL = "https://YOUR-PROJECT.supabase.co"
+const SUPABASE_KEY = "YOUR-PUBLISHABLE-KEY"
 try { if (top !== self) top.location = self.location; } catch (e) { document.body.innerHTML = ""; }
 document.getElementById("yr").textContent = new Date().getFullYear();
 const store = { _s() { try { return localStorage.getItem("rx_keep") === "1" ? localStorage : sessionStorage; } catch (e) { return sessionStorage; } },
@@ -83,7 +83,7 @@ function nav() {
   if (!me) { n.innerHTML = ""; w.innerHTML = ""; return; }
   const h = location.hash.slice(1) || "/", a = (href, txt, on) => `<a href="#${href}" class="${on ? "on" : ""}">${txt}</a>`;
   let links = "";
-  if (me.role === "parent") links = a("/", "REXVA CBT", h === "/" || h.startsWith("/review")) + a("/scoresheet", "Scoresheet", h === "/scoresheet");
+  if (me.role === "parent") links = a("/", "REXVA SCORESHEET", h === "/" || h.startsWith("/review")) + a("/scoresheet", "Scoresheet", h === "/scoresheet");
   else {
     const homeOn = me.role === "admin" ? h === "/" : h === "/" || h.startsWith("/exam");
     links = a("/", me.role === "admin" ? "Dashboard" : "Exams", homeOn);
@@ -93,6 +93,8 @@ function nav() {
     if (me.role === "admin") links += a("/scoresheet", "Scoresheet", h === "/scoresheet") + a("/students", "Students", h === "/students") + a("/publish", "Publish results", h === "/publish");
     if (me.role === "admin") links += a("/parents", "Parents", h === "/parents") + a("/upload", "Upload results", h === "/upload") + a("/teachers", "Teachers", h === "/teachers") + a("/teacher-subjects", "Teachers by subject", h === "/teacher-subjects");
   }
+  const item = (path, text) => a(path, text, h === path || (path === "/scoresheet" && h === "/"));
+  links = item("/scoresheet", "Scoresheet") + (me.role === "admin" ? item("/students", "Students") + item("/publish", "Publish results") + item("/parents", "Parents") + item("/teachers", "Teachers") : "");
   n.innerHTML = links;
   const initials = String(me.full_name || "R").trim().charAt(0).toUpperCase() || "R";
   const roleLabel = me.role === "admin" ? "Admin" : me.role.charAt(0).toUpperCase() + me.role.slice(1);
@@ -104,8 +106,8 @@ function loginView(msg, ok) {
   const m = msg || notice; notice = "";
   authPage(`
     <div class="loginhead">
-      <img class="loginlogo" src="brand/logo.png" alt="REXVA CBT">
-      <h1 class="loginname">REXVA CBT</h1>
+      <img class="loginlogo" src="brand/logo.png" alt="REXVA SCORESHEET">
+      <h1 class="loginname">REXVA SCORESHEET</h1>
       <span class="loginbadge">ONLINE</span>
     </div>
     <div class="authcard">
@@ -118,8 +120,8 @@ function loginView(msg, ok) {
             <option value="admin">Admin</option>
           </select>
         </div>
-        <div class="field" id="portalField" hidden>
-          <select class="rolesel" id="portal" aria-label="Which results"><option value="cbt">REXVA CBT</option><option value="scoresheet">Scoresheet</option></select>
+        <div class="field" id="portalField" style="display:none">
+          <select class="rolesel" id="portal" aria-label="Which results"><option value="cbt">REXVA SCORESHEET</option><option value="scoresheet">Scoresheet</option></select>
         </div>
         <div class="field">
           <input id="em" type="email" autocomplete="username" autofocus required placeholder="Email address">
@@ -184,8 +186,8 @@ function loginView(msg, ok) {
 function registerView() {
   authPage(`
     <div class="loginhead">
-      <img class="loginlogo" src="brand/logo.png" alt="REXVA CBT">
-      <h1 class="loginname">REXVA CBT</h1>
+      <img class="loginlogo" src="brand/logo.png" alt="REXVA SCORESHEET">
+      <h1 class="loginname">REXVA SCORESHEET</h1>
       <span class="loginbadge">SIGN UP</span>
     </div>
     <div class="authcard wide">
@@ -308,7 +310,8 @@ async function route() {
   const p = h.split("/");
   app.innerHTML = `<p class="muted">Loading…</p>`;
   try {
-    if (me.role === "parent") return h === "/scoresheet" ? await Scoresheet() : p[1] === "review" ? await reviewView(+p[2], decodeURIComponent(p[3] || "")) : await parentHome();
+    if (h === "/" || me.role === "parent") return await Scoresheet();
+    if (false) return h === "/scoresheet" ? await Scoresheet() : p[1] === "review" ? await reviewView(+p[2], decodeURIComponent(p[3] || "")) : await parentHome();
     if (h === '/exams' && me.role === 'admin') return await examsView(false);
     if (h === "/parents" && me.role === "admin") return await parentsView();
     if (h === "/upload" && me.role === "admin") return await uploadView();
@@ -381,7 +384,7 @@ async function printChild(key) {
     `<div class="psum"><span><b>Exams taken:</b> ${rs.length}</span><span><b>Average:</b> ${avg}%</span><span><b>Passed:</b> ${rs.filter(r => pct(r) >= r.pass_mark).length}</span></div>` +
     `<table><thead><tr><th>Subject</th><th>Exam</th><th>Date</th><th>Score</th><th>%</th><th>Class average</th><th>Position</th><th>Result</th></tr></thead><tbody>` +
     rs.map(r => { const p = pct(r), ok = p >= r.pass_mark; return `<tr><td>${esc(subjName(r.subject))}</td><td>${esc(r.title)}</td><td>${esc(fd(r.exam_date))}</td><td>${r.score}/${r.total}</td><td>${p.toFixed(1)}</td><td>${r.class_avg == null ? "–" : r.class_avg + "%"}</td><td>${r.pos_in_class} of ${r.class_n}</td><td class="${ok ? "pok" : "pbad"}">${ok ? "PASS" : "FAIL"}</td></tr>`; }).join("") +
-    `</tbody></table><p><i>Read-only copy from the REXVA CBT parent portal. The school's own records are final.</i></p>`);
+    `</tbody></table><p><i>Read-only copy from the REXVA SCORESHEET parent portal. The school's own records are final.</i></p>`);
 }
 async function parentsView() {
   const [ls, ps, at] = await Promise.all([all("parent_links", "*", q => q.order("created_at", { ascending: false })), all("profiles", "id,full_name,email", q => q.eq("role", "parent")), all("attempts", "student_username,student_name,class_name")]);
@@ -549,12 +552,12 @@ function printDoc(html, landscape) {
   let st = document.getElementById("pg");
   if (!st) { st = document.createElement("style"); st.id = "pg"; document.head.appendChild(st); }
   st.textContent = `@page{size:A4 ${landscape ? "landscape" : "portrait"};margin:14mm 12mm 16mm}`;
-  pa.innerHTML = html + `<div class="pf">REXVA V2.0 &middot; &copy; 2026 REXVA CBT &middot; Printed ${esc(new Date().toLocaleString())} by ${esc(me.full_name)}</div>`;
+  pa.innerHTML = html + `<div class="pf">REXVA V2.0 &middot; &copy; 2026 REXVA SCORESHEET &middot; Printed ${esc(new Date().toLocaleString())} by ${esc(me.full_name)}</div>`;
   Promise.all([...pa.querySelectorAll("img")].map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; })))
     .then(() => setTimeout(() => window.print(), 100));
 }
 window.addEventListener("afterprint", () => { document.getElementById("printArea").innerHTML = ""; });
-const pHead = (sub, title, lines) => `<div class="ph"><img src="brand/logo.png" alt=""><div><div class="pt">REXVA CBT</div><div class="ps">${esc(sub)}</div></div></div><h2 class="pdt">${esc(title)}</h2><div class="pm">${lines.filter(Boolean).map(esc).join(" &nbsp;|&nbsp; ")}</div>`;
+const pHead = (sub, title, lines) => `<div class="ph"><img src="brand/logo.png" alt=""><div><div class="pt">REXVA SCORESHEET</div><div class="ps">${esc(sub)}</div></div></div><h2 class="pdt">${esc(title)}</h2><div class="pm">${lines.filter(Boolean).map(esc).join(" &nbsp;|&nbsp; ")}</div>`;
 const examMeta = (e, tn) => ["Subject: " + subjName(e.subject), e.target_class && "Class: " + e.target_class, "Teacher: " + tn, "Pass mark: " + e.pass_mark + "%", e.duration_min && "Duration: " + e.duration_min + " min", e.opens_at && "Date: " + fd(e.opens_at)];
 const sigBlock = `<div class="sig"><div>Subject teacher</div><div>Form teacher</div><div>Coordinator / Date</div></div>`;
 const stats = (list, pm) => {
