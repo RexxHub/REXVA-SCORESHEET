@@ -176,7 +176,7 @@ async function scores(sub) {
 }
 function setup() {
   const d = cur?.data || {}, comps = d.comps || [{k:"ha",n:"H/A",m:5},{k:"cw",n:"C/W",m:2},{k:"as",n:"ASS",m:2},{k:"nt",n:"NOTE",m:1},{k:"cat",n:"CAT1",m:10}];
-  const fields = [["name","School name"],["addr","Address"],["ca","Assessment (CA or exam)"],["session","Session"],["term","Term"]];
+  const fields = [["name","School name"],["addr","Address"],["ca","Assessment (CA or exam)"],["session","Session"],["term","Term"],["phone","School phone"],["email","School email"]];
   $("view").innerHTML = `<form id="f"><div class="card">${fields.map(([k,l]) => `<label>${l}<input id="s_${k}" value="${esc(school[k] ?? (k === "name" ? "REXVA SCORESHEET" : ""))}"></label>`).join("")}</div>
   <div class="card"><label>Class name<input id="cn" value="${esc(cur?.name)}" required></label><label>Score columns, one per line: NAME, maximum<textarea id="co" rows="6">${esc(comps.map(c => `${c.n}, ${c.m}`).join("\n"))}</textarea></label>
   <label>Total score (change to rescale)<input id="tt" type="number" step="any" min="1" placeholder="${comps.reduce((a,c) => a + +c.m, 0)}"></label>
@@ -241,7 +241,10 @@ reports = async function (mock) {
       if (!mine.length || (mock && m === undefined)) return "";
       sum += total ? t / total * 100 : 0; n++;
       return mock ? `<tr><td>${n}.</td><td class="l">${esc(sub)}</td><td>${grade(m / mc.m * 100)}</td></tr>`
-        : `<tr><td>${esc(sub)}</td>${d.comps.map(c => `<td>${get(c.k) ?? ""}</td>`).join("")}<td>${Math.round(t * 10) / 10}</td><td>${grade(total ? t / total * 100 : 0)}</td></tr>`;
+        : (() => {
+          const pc = total ? t / total * 100 : 0, band = pc >= 70 ? 0 : pc >= 55 ? 1 : pc >= 40 ? 2 : 3;
+          return `<tr><td class="l">${esc(sub)}</td>${d.comps.map(c => `<td>${get(c.k) ?? ""}</td>`).join("")}<td>${Math.round(t * 10) / 10}</td><td>${grade(pc)}</td>${[0, 1, 2, 3].map(i => `<td>${i === band ? "&#9745;" : "&#9744;"}</td>`).join("")}</tr>`;
+        })();
     }).join("");
     if (!n) return "";
     if (mock) return `<section class="cert"><div class="cframe"><i></i><i></i><i></i><i></i></div><img class="wm" src="brand/logo.png" alt="">
@@ -251,10 +254,14 @@ reports = async function (mock) {
       <p class="cres">The result is as stated below:</p><table class="ct"><thead><tr><th>S/N</th><th>SUBJECTS</th><th>GRADE</th></tr></thead><tbody>${list}</tbody></table>
       <div class="cfoot"><div>${sig(cert.sig)}<b>${esc(cert.coord || "COORDINATOR")}</b></div><div><span class="cdate">${esc(cert.date)}</span><b>DATE</b></div></div></section>`;
     const avg = sum / n, rem = d.rem?.[s.n] || autoRemark(grade(avg), s.n);
-    return `<section class="card slip tbl"><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><h3>Report slip: ${esc(s.n)}</h3><p>${esc(cur.name)}, ${esc(school.session)}, ${esc(school.term)} term</p>
-      <table><tr><th>Subject</th>${d.comps.map(c => `<th>${esc(c.n)}</th>`).join("")}<th>Total (${total})</th><th>Grade</th></tr>${list}</table><p>Average ${avg.toFixed(1)}%, grade ${grade(avg)}</p>
-      <label>Remark<textarea data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea></label>
-      <p>Class teacher: ${esc(d.teacher)} ${sig(d.rsig)}</p><p>${esc(school.coordDesig || "Coordinator")}: ${sig(school.coordSig)}</p></section>`;
+    const det = (l, v) => `<div><span>${l}</span><b>${esc(v)}</b></div>`;
+    return `<section class="sheet"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><p>${esc(school.phone)}</p><p>${esc(school.email)}</p></div>
+      <h3>Score Sheet</h3><p class="dt"><b>Date:</b> ${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}</p>
+      <h4>Student Details</h4><div class="det">${det("Name:", s.n)}${det("Class:", cur.name)}${det("Session:", school.session)}${det("Term:", school.term)}${det("Assessment:", school.ca)}${det("Average:", avg.toFixed(1) + "% (" + grade(avg) + ")")}</div>
+      <h4>Student Score Details</h4><div class="wrap"><table><thead><tr><th class="l" rowspan="2">SUBJECT</th><th colspan="${d.comps.length + 2}">Scores</th><th colspan="4">Performance</th></tr>
+      <tr>${d.comps.map(c => `<th>${esc(c.n)}<br>${esc(c.m)}</th>`).join("")}<th>Total<br>${total}</th><th>Grade</th><th>Excellent</th><th>Good</th><th>Average</th><th>Poor</th></tr></thead><tbody>${list}</tbody></table></div>
+      <h4>Remark</h4><textarea rows="2" aria-label="Remark" data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea>
+      <div class="sg"><p><b>Class teacher:</b> ${esc(d.teacher)}<br>${sig(d.rsig)}</p><p><b>${esc(school.coordDesig || "Coordinator")}:</b><br>${sig(school.coordSig)}</p></div></section>`;
   }).join("");
   const field = (id, label, value) => `<label>${label}<input id="${id}" value="${esc(value)}"></label>`;
   const panel = !admin ? "" : `<div class="card no-print">${mock ? field("x_exam", "Examination name", exam) + field("x_date", "Certificate date", cert.date) + field("x_coord", "Signer", cert.coord || "COORDINATOR") + `<label>Signer signature<input type="file" accept="image/*" id="x_sig"></label>`
