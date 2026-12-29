@@ -305,6 +305,65 @@ const parent = async () => {
 };
 return async () => {
   if (me.role === "parent") return parent();
+  /* Fix vertical and horizontal scrolling on the scoresheet table */
+html, body, #app, #view {
+  height: auto !important;
+  min-height: 100vh;
+  overflow-y: auto !important;
+  overflow-x: visible !important;
+}
+
+.card.tbl {
+  max-height: 75vh;
+  overflow-y: auto !important;
+  overflow-x: auto !important;
+  position: relative;
+}
+
+/* Keep table header visible while scrolling down through students */
+.card.tbl table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: #f8f9fa;
+}
+@media print {
+  /* Unhide and unlock all parent containers so content flows across pages */
+  html, body, #app, #view, .card, .tbl {
+    display: block !important;
+    position: static !important;
+    height: auto !important;
+    max-height: none !important;
+    min-height: 0 !important;
+    overflow: visible !important;
+    box-shadow: none !important;
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Hide navigation, buttons, and inputs marked no-print */
+  .no-print, .tabs, button, select {
+    display: none !important;
+  }
+
+  /* Ensure report slips and mock certificates stay intact per page */
+  .slip, .cert {
+    display: block !important;
+    visibility: visible !important;
+    page-break-inside: avoid;
+    break-inside: avoid;
+    page-break-after: always;
+    break-after: page;
+  }
+
+  /* Force background colors and logos to print */
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+}
+
   await load(); show();
 };
 })();
