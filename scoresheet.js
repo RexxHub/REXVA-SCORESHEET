@@ -8,6 +8,30 @@ const senior = () => /10|11|12|SS/i.test(cur.name);
 const grade = p => (senior() ? [[80,"A1"],[70,"B2"],[65,"B3"],[60,"C4"],[55,"C5"],[50,"C6"],[45,"D7"],[40,"E8"],[0,"F9"]] : [[80,"A"],[70,"B"],[60,"C"],[50,"P"],[0,"F"]]).find(x => p >= x[0])[1];
 const opts = (list, sel) => list.map(([v, l]) => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(l)}</option>`).join("");
 
+if (localStorage.getItem("rexva_dark") === "1") document.body.classList.add("dark-mode");
+
+const themeSwitchHTML = () => {
+  const isDark = document.body.classList.contains("dark-mode");
+  return `<div class="theme-pill" id="themeToggle" role="button" tabindex="0" aria-label="Toggle Light or Dark Mode">
+    <span class="${!isDark ? "active" : ""}">☀️ Light</span>
+    <span class="${isDark ? "active" : ""}">🌙 Dark</span>
+  </div>`;
+};
+
+const bindThemeSwitch = () => {
+  const btn = $("themeToggle");
+  if (!btn) return;
+  const toggle = () => {
+    const dark = document.body.classList.toggle("dark-mode");
+    localStorage.setItem("rexva_dark", dark ? "1" : "0");
+    const [lightEl, darkEl] = btn.children;
+    lightEl.classList.toggle("active", !dark);
+    darkEl.classList.toggle("active", dark);
+  };
+  btn.onclick = toggle;
+  btn.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } };
+};
+
 async function load() {
   school = check(await sb.from("ss_school").select("data").eq("id", 1).maybeSingle())?.data || {};
   classes = check(await sb.from("ss_classes").select("*").order("name"));
@@ -15,8 +39,12 @@ async function load() {
 }
 function show() {
   const admin = me.role === "admin", tabs = admin ? [["scores","Enter scores"],["setup","Setup"],["assign","Teachers"],["reports","Report slips"],["mock","Mock certificates"],["backup","Backup"]] : [["scores","Enter scores"]];
-  app.innerHTML = `<div class="tabs no-print">${tabs.map(([k,l]) => `<a href="#" data-t="${k}" class="${k===tab?"on":""}">${l}</a>`).join("")}</div>
+  app.innerHTML = `<div class="tabs no-print" style="display:flex;align-items:center;flex-wrap:wrap;gap:8px;">
+    ${tabs.map(([k,l]) => `<a href="#" data-t="${k}" class="${k===tab?"on":""}">${l}</a>`).join("")}
+    ${themeSwitchHTML()}
+  </div>
   <h1 class="no-print">Scoresheet</h1><select id="cls" class="no-print" aria-label="Class">${opts(classes.map(c => [c.id, c.name]), cur?.id)}</select><div id="view"></div>`;
+  bindThemeSwitch();
   app.querySelectorAll("[data-t]").forEach(a => a.onclick = e => { e.preventDefault(); tab = a.dataset.t; show(); });
   $("cls").onchange = e => { cur = classes.find(c => c.id === e.target.value); show(); };
   if (tab === "setup") return setup();
@@ -284,9 +312,10 @@ async function backup() {
 }
 const parent = async () => {
   const results = check(await sb.rpc("ss_parent_results"));
-  app.innerHTML = `<div class="card no-print"><h2>Scoresheet results</h2>${results.length ? `<select id="pick" aria-label="Result">${opts(results.map((r, i) => [String(i), `${r.student}, ${r.class}, ${r.session}, ${r.term} term, ${r.ca}`]), "0")}</select>
+  app.innerHTML = `<div class="card no-print"><div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><h2 style="margin:0;">Scoresheet results</h2>${themeSwitchHTML()}</div>${results.length ? `<select id="pick" aria-label="Result">${opts(results.map((r, i) => [String(i), `${r.student}, ${r.class}, ${r.session}, ${r.term} term, ${r.ca}`]), "0")}</select>
     <p><button class="btn" id="slip">Report slip</button> <button class="btn" id="cert">Mock certificate</button></p>` : "<p>No published result yet. A child appears here after the school approves your link and publishes the result.</p>"}</div>
     <div class="card no-print"><h2>Add a child</h2><form id="kid"><input name="sid" placeholder="Child's Login ID" required maxlength="40"><input name="cname" placeholder="Child's name" required maxlength="80"><input name="rel" placeholder="Relationship" required maxlength="30"><button class="btn primary">Send to school</button></form></div><div id="view"></div>`;
+  bindThemeSwitch();
   $("kid").onsubmit = async e => {
     e.preventDefault();
     check(await sb.rpc("request_child_link", Object.fromEntries(new FormData(e.target))));
