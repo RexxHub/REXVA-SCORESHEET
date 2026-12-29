@@ -1,4 +1,4 @@
-p/* REXVA Scoresheet inside REXVA CBT Online. Generated parts share sb, app, esc and me from index.html. */
+/* REXVA Scoresheet inside REXVA CBT Online. Generated parts share sb, app, esc and me from index.html. */
 const Scoresheet = (() => {
 const $ = id => document.getElementById(id);
 let school = {}, classes = [], cur, tab = "scores", reports;
