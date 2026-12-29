@@ -251,12 +251,10 @@ reports = async function (mock) {
       <p class="cres">The result is as stated below:</p><table class="ct"><thead><tr><th>S/N</th><th>SUBJECTS</th><th>GRADE</th></tr></thead><tbody>${list}</tbody></table>
       <div class="cfoot"><div>${sig(cert.sig)}<b>${esc(cert.coord || "COORDINATOR")}</b></div><div><span class="cdate">${esc(cert.date)}</span><b>DATE</b></div></div></section>`;
     const avg = sum / n, rem = d.rem?.[s.n] || autoRemark(grade(avg), s.n);
-    const det = (l, v) => `<div><span>${l}</span><b>${esc(v)}</b></div>`;
-    return `<section class="sheet"><div class="in"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p></div><h3>Score Sheet</h3>
-      <h4>Student details</h4><div class="det">${det("Name", s.n)}${det("Class", cur.name)}${det("Session", school.session)}${det("Term", school.term)}${det("Assessment", school.ca)}${det("Average", avg.toFixed(1) + "%")}</div>
-      <h4>Score details</h4><div class="tbl"><table><tr><th>Subject</th>${d.comps.map(c => `<th>${esc(c.n)}<br>${esc(c.m)}</th>`).join("")}<th>Total<br>${total}</th><th>Grade</th></tr>${list}</table></div>
-      <p><b>Overall grade: ${grade(avg)}</b></p><label>Remark<textarea data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea></label>
-      <div class="sg"><p>Class teacher: ${esc(d.teacher)}<br>${sig(d.rsig)}</p><p>${esc(school.coordDesig || "Coordinator")}<br>${sig(school.coordSig)}</p></div></div></section>`;
+    return `<section class="card slip tbl"><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><h3>Report slip: ${esc(s.n)}</h3><p>${esc(cur.name)}, ${esc(school.session)}, ${esc(school.term)} term</p>
+      <table><tr><th>Subject</th>${d.comps.map(c => `<th>${esc(c.n)}</th>`).join("")}<th>Total (${total})</th><th>Grade</th></tr>${list}</table><p>Average ${avg.toFixed(1)}%, grade ${grade(avg)}</p>
+      <label>Remark<textarea data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea></label>
+      <p>Class teacher: ${esc(d.teacher)} ${sig(d.rsig)}</p><p>${esc(school.coordDesig || "Coordinator")}: ${sig(school.coordSig)}</p></section>`;
   }).join("");
   const field = (id, label, value) => `<label>${label}<input id="${id}" value="${esc(value)}"></label>`;
   const panel = !admin ? "" : `<div class="card no-print">${mock ? field("x_exam", "Examination name", exam) + field("x_date", "Certificate date", cert.date) + field("x_coord", "Signer", cert.coord || "COORDINATOR") + `<label>Signer signature<input type="file" accept="image/*" id="x_sig"></label>`
