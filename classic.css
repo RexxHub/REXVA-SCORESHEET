@@ -46,8 +46,6 @@ body .classic .sh{display:flex;gap:14px;align-items:center;justify-content:cente
 body .classic .band{background:#2b1e3e;text-align:center;padding:7px;margin:10px 0}body .classic .band :is(b,span){display:block;color:#fff}
 body .classic .sum{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}body .classic .sum div{border:1px solid #dbe1ec;border-radius:6px;padding:6px 10px}
 @media screen{body .classic{overflow-x:auto}
-html body:has(#view){background:#20152f!important;color:#e6e6fa!important}
-html body:has(#view) .card:not(.slip){background:#2b1e3e!important;border-color:#4a4e8f!important}
-html body:has(#view) .tabs a.on,html body:has(#view) .btn.primary{background:#a490c2!important;border-color:#a490c2!important;color:#1b1129!important}
-html body:has(#view) #f th{background:#4a4e8f!important;color:#fff!important}}
+}
 @media print{body .classic{border-width:6px 0 0;box-shadow:none;margin:0;max-width:none;break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;align-items:start}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}.comp{display:grid;grid-template-columns:1fr 1fr;gap:8px}#st,#su{width:100%}

@@ -99,19 +99,3 @@
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
   scan();
 })();
-
-/* live total, percentage and grade on the score entry table */
-(() => {
-  const fill = form => {
-    const trs = [...form.querySelectorAll("tr")]; if (trs.length < 2) return;
-    if (!trs[0].querySelector(".calc")) trs.forEach((tr, i) => ["Total", "%"].forEach(h => { const c = document.createElement(i ? "td" : "th"); c.className = "calc"; if (!i) c.textContent = h; tr.append(c); }));
-    trs.slice(1).forEach(tr => {
-      const inputs = [...tr.querySelectorAll("input")], max = inputs.reduce((a, i) => a + +i.max, 0), t = inputs.reduce((a, i) => a + +i.value, 0), cells = tr.querySelectorAll(".calc"), any = inputs.some(i => i.value !== "");
-      const set = (el, v) => { if (el.textContent !== v) el.textContent = v; };
-      set(cells[0], any ? String(Math.round(t * 10) / 10) : ""); set(cells[1], any && max ? (t / max * 100).toFixed(1) : "");
-    });
-  };
-  const run = () => { const f = document.querySelector("#view form#f[data-xl]"); if (f) fill(f); };
-  new MutationObserver(run).observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ["data-xl"] });
-  document.addEventListener("input", run); document.addEventListener("click", () => setTimeout(run)); document.addEventListener("change", () => setTimeout(run));
-})();

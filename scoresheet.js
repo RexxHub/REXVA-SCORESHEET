@@ -191,30 +191,52 @@ async function scores(sub) {
   $("sub").onchange = e => { clearTimeout(timers.get(inp)); scores(e.target.value); };
   $("f").onsubmit = e => e.preventDefault();
 }
+const SUBJECTS = ['MATHEMATICS','ENGLISH LANGUAGE','BASIC SCIENCE & TECHNOLOGY','CULTURAL & CREATIVE ARTS','IGBO LANGUAGE','FRENCH','BUSINESS STUDIES','NATIONAL VALUE EDUCATION','NIGERIA HISTORY','CHRISTIAN RELIGIOUS STUDIES','PREVOCATIONAL STUDIES'];
+const SENIOR_SUBJECTS = ['MATHEMATICS','ENGLISH LANGUAGE','IGBO LANGUAGE','CITIZENSHIP & HERITAGE STUDIES','GOVERNMENT','FURTHER MATHEMATICS','LITERATURE','BIOLOGY','CHEMISTRY','PHYSICS','FASHION DESIGN & DRESS MAKING','DIGITAL TECHNOLOGY','ECONOMICS','FOOD & NUTRITION','ACCOUNTING','COMMERCE','GEOGRAPHY','TECHNICAL DRAWING','FRENCH','AGRICULTURAL SCIENCE','CHRISTIAN RELIGIOUS STUDIES','CIVIC EDUCATION'];
 function setup() {
   const d = cur?.data || {}, comps = d.comps || [{k:"ha",n:"H/A",m:5},{k:"cw",n:"C/W",m:2},{k:"as",n:"ASS",m:2},{k:"nt",n:"NOTE",m:1},{k:"cat",n:"CAT1",m:10}];
-  const fields = [["name","School name"],["addr","Address"],["ca","Assessment (CA or exam)"],["session","Session"],["term","Term"],["phone","School phone"],["email","School email"]];
-  $("view").innerHTML = `<form id="f"><div class="card">${fields.map(([k,l]) => `<label>${l}<input id="s_${k}" value="${esc(school[k] ?? (k === "name" ? "REXVA SCORESHEET" : ""))}"></label>`).join("")}</div>
-  <div class="card"><label>Class name<input id="cn" value="${esc(cur?.name)}" required></label><label>Score columns, one per line: NAME, maximum<textarea id="co" rows="6">${esc(comps.map(c => `${c.n}, ${c.m}`).join("\n"))}</textarea></label>
-  <label>Total score (change to rescale)<input id="tt" type="number" step="any" min="1" placeholder="${comps.reduce((a,c) => a + +c.m, 0)}"></label>
-  <label>Mock mark column name<input id="mk" value="${esc(comps.find(c => c.k === (school.mockSrc || "cat"))?.n)}"></label>
-  <label>Subjects, one per line<textarea id="su" rows="6">${esc((d.subjects || []).join("\n"))}</textarea></label>
-  <p>Students come from the Students menu. The class name here must match theirs.</p></div>
-  <button class="btn primary">Save class</button> <button class="btn" type="button" id="new">New class</button></form>`;
+  const fields = [["name","School name"],["addr","Address"],["phone","School phone"],["email","School email"],["ca","Assessment (CA or exam)"],["session","Session"],["term","Term"]];
+  const box = (id, label, value, extra = "") => `<label>${label}<input id="${id}" value="${esc(value)}" ${extra}></label>`;
+  const row = c => `<div class="comp" data-k="${esc(c.k)}">${`<label>Name<input class="cn" value="${esc(c.n)}"></label><label>Max mark<input class="cm" type="number" min="0" step="any" value="${esc(c.m)}"></label>`}</div>`;
+  $("view").innerHTML = `<form id="f" class="stack">
+  <section class="card"><h2>School details</h2><p class="hint">These appear on every report slip and certificate, for all classes.</p><div class="fields">${fields.map(([k,l]) => box("s_" + k, l, school[k] ?? (k === "name" ? "REXVA SCORESHEET" : ""))).join("")}</div></section>
+  <section class="card"><h2>Class details</h2><p class="hint">Year 7 to 9 is graded A to F. Year 10 to 12 is graded A1 to F9.</p><div class="fields">${box("cn", "Class", cur?.name, 'required list="years"')}<datalist id="years">${[7,8,9,10,11,12].map(y => `<option>YEAR ${y}</option>`).join("")}</datalist>${box("tn", "Class teacher name", d.teacher)}${box("ds", "Designation", d.desig)}</div></section>
+  <div class="cols"><section class="card"><h2>Score columns</h2><p class="hint">Total is out of <b>${comps.reduce((a, c) => a + +c.m, 0)}</b>. Clear a name to remove it.</p><div id="comps">${comps.map(row).join("")}</div>
+    <button type="button" class="btn" id="addc">Add column</button>${box("tt", "Total score (change to rescale)", "", 'type="number" step="any" min="1"')}${box("mk", "Mock mark column name", comps.find(c => c.k === (school.mockSrc || "cat"))?.n)}</section>
+  <section class="card"><h2>Subjects</h2><p class="hint">One subject per line.</p><button type="button" class="btn" id="jun">Junior list</button> <button type="button" class="btn" id="sen">Senior list</button><textarea id="su" rows="12" aria-label="Subjects">${esc((d.subjects || []).join("\n"))}</textarea></section>
+  <section class="card"><h2>Students <span id="count"></span></h2><p class="hint">Add new students, one per line: NAME, M or F. Edit or delete in the Students menu.</p><textarea id="st" rows="6" aria-label="New students"></textarea><p id="have" class="hint"></p></section></div>
+  <button class="btn primary">Save class</button> <button class="btn" type="button" id="new">New class</button></form>
+  ${cur ? `<section class="card"><h2>Teacher assignments</h2><div id="assignBox"></div></section>` : ""}`;
+  const lines = id => $(id).value.split("\n").map(x => x.trim()).filter(Boolean);
   $("new").onclick = () => { cur = undefined; show(); };
+  $("addc").onclick = () => $("comps").insertAdjacentHTML("beforeend", row({ k: "c" + Math.random().toString(36).slice(2, 8), n: "", m: 10 }));
+  [["jun", () => SUBJECTS], ["sen", () => SENIOR_SUBJECTS]].forEach(([id, list]) => $(id).onclick = () => { if (confirm("Replace the subject list?")) $("su").value = list().join("\n"); });
+  let known = [];
+  if (cur) (async () => {
+    known = (check(await sb.from("ss_students").select("name").eq("class_name", cur.name).order("name").range(0, 999))).map(s => s.name);
+    $("count").textContent = known.length; $("have").textContent = known.join(", ");
+    const people = check(await sb.from("profiles").select("*").eq("role", "teacher").eq("status", "approved")), has = check(await sb.from("ss_assignments").select("*").eq("class_id", cur.id));
+    $("assignBox").innerHTML = `<div class="tbl"><table><tr><th>S/N</th><th>Subject</th><th>Teacher</th></tr>${(cur.data.subjects || []).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s)}</td><td><select data-s="${esc(s)}" aria-label="Teacher for ${esc(s)}">${opts([["", "Not assigned"], ...people.map(p => [p.id, p.full_name || p.username || "Teacher"])], has.find(a => a.subject === s)?.teacher_id || "")}</select></td></tr>`).join("")}</table></div>`;
+    $("assignBox").querySelectorAll("select").forEach(el => el.onchange = async () => {
+      const key = { class_id: cur.id, subject: el.dataset.s };
+      check(await (el.value ? sb.from("ss_assignments").upsert({ ...key, teacher_id: el.value }) : sb.from("ss_assignments").delete().match(key)));
+    });
+  })();
   $("f").onsubmit = async e => {
     e.preventDefault();
-    const lines = id => $(id).value.split("\n").map(x => x.trim()).filter(Boolean);
-    const list = lines("co").map(l => { const [n, m] = l.split(",").map(x => x.trim()); return { k: comps.find(c => c.n === n.toUpperCase())?.k || "c" + Math.random().toString(36).slice(2, 8), n: n.toUpperCase(), m: +m || 0 }; });
+    const list = [...$("comps").children].map(el => ({ k: el.dataset.k, n: el.querySelector(".cn").value.trim().toUpperCase(), m: +el.querySelector(".cm").value || 0 })).filter(c => c.n);
+    if (!list.length) return alert("Keep at least one score column.");
     const t = +$("tt").value, old = list.reduce((a, c) => a + c.m, 0);
     if (t && old) list.forEach(c => c.m = Math.round(c.m * t / old * 100) / 100);
     fields.forEach(([k]) => school[k] = $("s_" + k).value.trim());
-    school.mockSrc = list.find(c => c.n === $("mk").value.trim().toUpperCase())?.k || list.at(-1)?.k;
+    school.mockSrc = list.find(c => c.n === $("mk").value.trim().toUpperCase())?.k || list.at(-1).k;
     check(await sb.from("ss_school").upsert({ id: 1, data: school }));
-    const data = { ...d, comps: list, subjects: lines("su").map(x => x.toUpperCase()) };
+    const data = { ...d, comps: list, teacher: $("tn").value.trim(), desig: $("ds").value.trim(), subjects: lines("su").map(x => x.toUpperCase()) };
     delete data.students;
-    const row = { name: $("cn").value.trim().toUpperCase(), data };
-    cur = check(await (cur ? sb.from("ss_classes").update(row).eq("id", cur.id) : sb.from("ss_classes").insert(row)).select().single());
+    const rowData = { name: $("cn").value.trim().toUpperCase(), data };
+    cur = check(await (cur ? sb.from("ss_classes").update(rowData).eq("id", cur.id) : sb.from("ss_classes").insert(rowData)).select().single());
+    const fresh = lines("st").map(l => { const [n, g = "M"] = l.split(","); return { name: n.trim().toUpperCase(), sex: /^\s*f/i.test(g) ? "F" : "M", class_name: rowData.name, login_id: newLoginId() }; }).filter(s => s.name && !known.includes(s.name));
+    if (fresh.length) check(await sb.from("ss_students").insert(fresh));
     await load(); alert("Saved"); show();
   };
 }
@@ -309,34 +331,13 @@ reports = async function (mock) {
   };
 };
 
-async function exportCsv(list) {
-  const rows = [], names = [];
-  for (const c of list) {
-    const comps = c.data.comps || [], total = comps.reduce((a, x) => a + +x.m, 0);
-    comps.forEach(x => names.includes(x.n) || names.push(x.n));
-    const studs = check(await sb.from("ss_students").select("*").eq("class_name", c.name).order("name").range(0, 999)), marks = [];
-    for (let i = 0; ; i += 1000) { const p = check(await sb.from("ss_scores").select("*").eq("class_id", c.id).eq("period", period()).order("student_id").order("subject").order("comp").range(i, i + 999)); marks.push(...p); if (p.length < 1000) break; }
-    for (const s of studs) for (const sub of c.data.subjects || []) {
-      const mine = marks.filter(m => m.student_id === s.id && m.subject === sub); if (!mine.length) continue;
-      const parts = {}; comps.forEach(x => parts[x.n] = mine.find(m => m.comp === x.k)?.value ?? "");
-      const t = mine.reduce((a, m) => a + (comps.some(x => x.k === m.comp) ? +m.value : 0), 0), pc = total ? t / total * 100 : 0;
-      rows.push({ head: [c.name, school.session, school.term, school.ca, s.name, s.sex, sub], parts, tail: [t, total, pc.toFixed(1)] });
-    }
-  }
-  if (!rows.length) return alert("There are no scores to export for this session, term and assessment yet.");
-  const cell = v => { let x = String(v ?? ""); if (/^[=+\-@]/.test(x)) x = "'" + x; return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
-  const lines = [["Class", "Session", "Term", "Assessment", "Student", "Gender", "Subject", ...names, "Total", "Out of", "Percent"], ...rows.map(r => [...r.head, ...names.map(n => r.parts[n] ?? ""), ...r.tail])];
-  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" })); a.download = `results-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
-}
 async function backup() {
   const get = async t => check(await sb.from(t).select("*").range(0, 999));
   const scores = [];
   for (let i = 0; ; i += 1000) { const p = check(await sb.from("ss_scores").select("*").order("class_id").order("period").order("student_id").order("subject").order("comp").range(i, i + 999)); scores.push(...p); if (p.length < 1000) break; }
   const blob = new Blob([JSON.stringify({ school, classes, students: await get("ss_students"), scores })], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "rexva-scoresheet-backup.json"; a.click();
-  $("view").innerHTML = `<div class="card"><p>Full backup downloaded.</p><button class="btn" id="x_one">Export this class (CSV)</button> <button class="btn" id="x_all">Export all classes (CSV)</button></div>`;
-  $("x_one").onclick = () => cur ? exportCsv([cur]) : alert("Create a class first.");
-  $("x_all").onclick = () => exportCsv(classes);
+  $("view").innerHTML = "<p>Backup downloaded.</p>";
 }
 const parent = async () => {
   const results = check(await sb.rpc("ss_parent_results"));
