@@ -1,5 +1,5 @@
 /* Result printout */
-.sheet{--o:#c55a11;--p:#fbe4d5;background:#fff;border-top:12px solid var(--o);border-bottom:12px solid var(--o);padding:28px 26px;margin:0 auto 20px;max-width:800px;font-family:Calibri,Carlito,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.sheet{--o:#1f2a5c;--p:#dbeafe;background:#fff;border-top:12px solid var(--o);border-bottom:12px solid var(--o);padding:28px 26px;margin:0 auto 20px;max-width:800px;font-family:Calibri,Carlito,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .sheet :is(h2,h3,h4,p,td,label,span,b){color:#111!important}
 .sheet .hd{text-align:center}.sheet .hd img{width:46px}.sheet .hd h2{font:700 17px Georgia,serif;margin:6px 0 2px}.sheet .hd p{margin:0;font-size:12px}
 .sheet h3{text-align:center;font:700 34px Georgia,serif;color:var(--o)!important;margin:18px 0}
@@ -8,7 +8,7 @@
 .sheet .det div{display:flex;align-items:center}.sheet .det span{width:90px}.sheet .det b{flex:1;background:var(--p);padding:5px 6px}
 .sheet .wrap{overflow-x:auto}
 .sheet table{width:100%;border-collapse:collapse;font-size:12px;background:#fff}
-.sheet th{background:var(--o)!important;color:#fff!important;border:1px solid #f4b183;padding:5px 3px;text-align:center}
+.sheet th{background:var(--o)!important;color:#fff!important;border:1px solid #9db8ef;padding:5px 3px;text-align:center}
 .sheet td{border:1px solid #e6e6e6;padding:5px 4px;text-align:center;background:#fff!important}
 .sheet :is(th,td).l{text-align:left}
 .sheet textarea{display:block;width:100%;background:var(--p)!important;color:#111!important;border:0!important}

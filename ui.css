@@ -1,0 +1,6 @@
+/* smaller buttons, no movement when the pointer enters or leaves */
+html body .btn{border-radius:6px!important;padding:6px 12px!important;min-height:0;border-width:1px!important;font-size:14px}
+html body :is(.btn,.stat,.card,.topbar nav a,.sidebar nav a),html body :is(.btn,.stat,.card,.topbar nav a,.sidebar nav a):is(:hover,:active,:focus){transform:none!important;animation:none!important;transition:none!important}
+html body .topbar nav a:hover{padding-left:revert-layer}
+html body .flash{animation:none!important}
+.xl-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
