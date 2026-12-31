@@ -272,7 +272,18 @@ reports = async function (mock) {
       <div class="cfoot"><div>${sig(cert.sig)}<b>${esc(cert.coord || "COORDINATOR")}</b></div><div><span class="cdate">${esc(cert.date)}</span><b>DATE</b></div></div></section>`;
     const avg = sum / n, rem = d.rem?.[s.n] || autoRemark(grade(avg), s.n);
     const det = (l, v) => `<div><span>${l}</span><b>${esc(v)}</b></div>`;
-    return `<section class="sheet"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><p>${esc(school.phone)}</p><p>${esc(school.email)}</p></div>
+    const subs = (d.subjects || []).map(sub => ({ sub, mine: rows.filter(r => r.student === s.n && r.subject === sub) })).filter(x => x.mine.length);
+    const got = x => d.comps.reduce((a, c) => a + +(x.mine.find(r => r.comp === c.k)?.value || 0), 0), sum2 = subs.reduce((a, x) => a + got(x), 0);
+    const info = (l, v) => `<div><small>${l}</small><b>${esc(v)}</b></div>`;
+    const classic = `<section class="classic"><div class="sh"><img src="brand/logo.png" alt=""><div><div class="sn1">${esc(school.name)}</div><div>${esc(school.addr)}</div></div></div>
+      <div class="band"><b>${esc(school.ca)} CONTINUOUS ASSESSMENT REPORT</b><span>${esc(school.session)} Academic Session</span></div>
+      <div class="info">${info("Student", s.n)}${info("Term", school.term)}${info("Class", cur.name)}${info("Gender", s.g)}${info("No in class", d.students.length)}</div>
+      <table><tr><th>S/N</th><th class="s">Subjects</th>${d.comps.map(c => `<th>${esc(c.n)} (${esc(c.m)})</th>`).join("")}<th>Total (${total})</th><th>Per (100%)</th><th>Grade</th></tr>
+      ${subs.map((x, i) => { const t = got(x), p = total ? t / total * 100 : 0; return `<tr><td>${i + 1}</td><td class="s">${esc(x.sub)}</td>${d.comps.map(c => `<td>${x.mine.find(r => r.comp === c.k)?.value ?? ""}</td>`).join("")}<td><b>${Math.round(t * 10) / 10}</b></td><td>${p.toFixed(1)}</td><td>${grade(p)}</td></tr>`; }).join("")}</table>
+      <div class="sum">${info("Total obtained", `${Math.round(sum2 * 10) / 10} / ${total * subs.length}`)}${info("Overall percentage", avg.toFixed(1) + "%")}${info("Overall grade", grade(avg))}</div>
+      <div class="sig"><label class="w">Remark<textarea data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea></label>
+      <div><small>Class teacher</small><span>${esc(d.teacher)}</span>${sig(d.rsig)}</div><div><small>${esc(school.coordDesig || "Coordinator")}</small>${sig(school.coordSig)}</div></div></section>`;
+    return classic + `<section class="sheet"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><p>${esc(school.phone)}</p><p>${esc(school.email)}</p></div>
       <h3>Score Sheet</h3><p class="dt"><b>Date:</b> ${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}</p>
       <h4>Student Details</h4><div class="det">${det("Name:", s.n)}${det("Class:", cur.name)}${det("Session:", school.session)}${det("Term:", school.term)}${det("Assessment:", school.ca)}${det("Average:", avg.toFixed(1) + "% (" + grade(avg) + ")")}</div>
       <h4>Student Score Details</h4><div class="wrap"><table><thead><tr><th class="l" rowspan="2">SUBJECT</th><th colspan="${d.comps.length + 2}" class="grp">Scores</th><th colspan="4" class="grp">Performance</th></tr>
@@ -298,13 +309,34 @@ reports = async function (mock) {
   };
 };
 
+async function exportCsv(list) {
+  const rows = [], names = [];
+  for (const c of list) {
+    const comps = c.data.comps || [], total = comps.reduce((a, x) => a + +x.m, 0);
+    comps.forEach(x => names.includes(x.n) || names.push(x.n));
+    const studs = check(await sb.from("ss_students").select("*").eq("class_name", c.name).order("name").range(0, 999)), marks = [];
+    for (let i = 0; ; i += 1000) { const p = check(await sb.from("ss_scores").select("*").eq("class_id", c.id).eq("period", period()).order("student_id").order("subject").order("comp").range(i, i + 999)); marks.push(...p); if (p.length < 1000) break; }
+    for (const s of studs) for (const sub of c.data.subjects || []) {
+      const mine = marks.filter(m => m.student_id === s.id && m.subject === sub); if (!mine.length) continue;
+      const parts = {}; comps.forEach(x => parts[x.n] = mine.find(m => m.comp === x.k)?.value ?? "");
+      const t = mine.reduce((a, m) => a + (comps.some(x => x.k === m.comp) ? +m.value : 0), 0), pc = total ? t / total * 100 : 0;
+      rows.push({ head: [c.name, school.session, school.term, school.ca, s.name, s.sex, sub], parts, tail: [t, total, pc.toFixed(1)] });
+    }
+  }
+  if (!rows.length) return alert("There are no scores to export for this session, term and assessment yet.");
+  const cell = v => { let x = String(v ?? ""); if (/^[=+\-@]/.test(x)) x = "'" + x; return /[",\n\r]/.test(x) ? `"${x.replace(/"/g, '""')}"` : x; };
+  const lines = [["Class", "Session", "Term", "Assessment", "Student", "Gender", "Subject", ...names, "Total", "Out of", "Percent"], ...rows.map(r => [...r.head, ...names.map(n => r.parts[n] ?? ""), ...r.tail])];
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(["\ufeff" + lines.map(l => l.map(cell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" })); a.download = `results-${new Date().toISOString().slice(0, 10)}.csv`; a.click();
+}
 async function backup() {
   const get = async t => check(await sb.from(t).select("*").range(0, 999));
   const scores = [];
   for (let i = 0; ; i += 1000) { const p = check(await sb.from("ss_scores").select("*").order("class_id").order("period").order("student_id").order("subject").order("comp").range(i, i + 999)); scores.push(...p); if (p.length < 1000) break; }
   const blob = new Blob([JSON.stringify({ school, classes, students: await get("ss_students"), scores })], { type: "application/json" });
   const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "rexva-scoresheet-backup.json"; a.click();
-  $("view").innerHTML = "<p>Backup downloaded.</p>";
+  $("view").innerHTML = `<div class="card"><p>Full backup downloaded.</p><button class="btn" id="x_one">Export this class (CSV)</button> <button class="btn" id="x_all">Export all classes (CSV)</button></div>`;
+  $("x_one").onclick = () => cur ? exportCsv([cur]) : alert("Create a class first.");
+  $("x_all").onclick = () => exportCsv(classes);
 }
 const parent = async () => {
   const results = check(await sb.rpc("ss_parent_results"));
