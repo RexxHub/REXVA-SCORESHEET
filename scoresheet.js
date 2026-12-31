@@ -61,7 +61,24 @@ async function scores(sub) {
 
   const statusEl = $("saveStatus"), btnUndo = $("btnUndo"), btnRedo = $("btnRedo");
   const undoStack = [], redoStack = [];
-  let saveTimer = null;
+  const timers = new Map();
+  // fixed at render time, so a late save cannot land in another class or term
+  const classId = cur.id, term = period(), ids = new Map(d.students.map(s => [s.n, s.sid]));
+  const keyFor = i => ({ class_id: classId, period: term, student_id: ids.get(i.dataset.n), subject: sub, comp: i.dataset.k });
+  const status = (text, color) => { statusEl.textContent = text; statusEl.style.color = color; };
+  $("f").onsubmit = e => e.preventDefault();
+  $("f").addEventListener("bulksave", async e => {
+    const list = e.detail;
+    list.forEach(i => clearTimeout(timers.get(i)));
+    status("Saving...", "#b06000");
+    for (let at = 0; at < list.length; at += 500) {
+      const part = list.slice(at, at + 500);
+      const { error } = await sb.from("ss_scores").upsert(part.map(i => ({ ...keyFor(i), value: +i.value })), { onConflict: "class_id,period,student_id,subject,comp" });
+      if (error) { status("Save failed: " + error.message, "#d93025"); return alert(`Only ${at} of ${list.length} imported marks were saved: ${error.message}`); }
+      part.forEach(i => { savedMap.set(`${i.dataset.n}|${i.dataset.k}`, i.value); i.dataset.lastCommitted = i.value; });
+    }
+    status("Saved", "#188038"); alert(`${list.length} imported mark(s) saved.`);
+  });
 
   const updateHistoryUI = () => {
     btnUndo.disabled = undoStack.length === 0;
@@ -83,7 +100,7 @@ async function scores(sub) {
     statusEl.textContent = "Saving...";
     statusEl.style.color = "#b06000";
 
-    const key = { class_id: cur.id, period: period(), student_id: idOf(n), subject: sub, comp: k };
+    const key = keyFor(input);
     let res;
     if (raw !== "") {
       res = await sb.from("ss_scores").upsert({ ...key, value: +raw }, { onConflict: "class_id,period,student_id,subject,comp" });
@@ -105,8 +122,8 @@ async function scores(sub) {
   const queueSave = (input) => {
     statusEl.textContent = "Unsaved changes...";
     statusEl.style.color = "#b06000";
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => persistSingleCell(input), 600);
+    clearTimeout(timers.get(input));
+    timers.set(input, setTimeout(() => persistSingleCell(input), 600));
   };
 
   const recordChange = (input) => {
@@ -150,19 +167,19 @@ async function scores(sub) {
     inp.dataset.lastCommitted = inp.value;
     inp.addEventListener("input", () => queueSave(inp));
     inp.addEventListener("change", () => {
-      clearTimeout(saveTimer);
+      clearTimeout(timers.get(inp));
       recordChange(inp);
       persistSingleCell(inp);
     });
     inp.addEventListener("keydown", e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        clearTimeout(saveTimer);
+        clearTimeout(timers.get(inp));
         recordChange(inp);
         e.shiftKey ? doRedo() : doUndo();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
-        clearTimeout(saveTimer);
+        clearTimeout(timers.get(inp));
         recordChange(inp);
         doRedo();
       }
@@ -171,7 +188,7 @@ async function scores(sub) {
 
   btnUndo.onclick = doUndo;
   btnRedo.onclick = doRedo;
-  $("sub").onchange = e => { clearTimeout(saveTimer); scores(e.target.value); };
+  $("sub").onchange = e => { clearTimeout(timers.get(inp)); scores(e.target.value); };
   $("f").onsubmit = e => e.preventDefault();
 }
 function setup() {
@@ -258,7 +275,7 @@ reports = async function (mock) {
     return `<section class="sheet"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><p>${esc(school.phone)}</p><p>${esc(school.email)}</p></div>
       <h3>Score Sheet</h3><p class="dt"><b>Date:</b> ${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}</p>
       <h4>Student Details</h4><div class="det">${det("Name:", s.n)}${det("Class:", cur.name)}${det("Session:", school.session)}${det("Term:", school.term)}${det("Assessment:", school.ca)}${det("Average:", avg.toFixed(1) + "% (" + grade(avg) + ")")}</div>
-      <h4>Student Score Details</h4><div class="wrap"><table><thead><tr><th class="l" rowspan="2">SUBJECT</th><th colspan="${d.comps.length + 2}">Scores</th><th colspan="4">Performance</th></tr>
+      <h4>Student Score Details</h4><div class="wrap"><table><thead><tr><th class="l" rowspan="2">SUBJECT</th><th colspan="${d.comps.length + 2}" class="grp">Scores</th><th colspan="4" class="grp">Performance</th></tr>
       <tr>${d.comps.map(c => `<th>${esc(c.n)}<br>${esc(c.m)}</th>`).join("")}<th>Total<br>${total}</th><th>Grade</th><th>Excellent</th><th>Good</th><th>Average</th><th>Poor</th></tr></thead><tbody>${list}</tbody></table></div>
       <h4>Remark</h4><textarea rows="2" aria-label="Remark" data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea>
       <div class="sg"><p><b>Class teacher:</b> ${esc(d.teacher)}<br>${sig(d.rsig)}</p><p><b>${esc(school.coordDesig || "Coordinator")}:</b><br>${sig(school.coordSig)}</p></div></section>`;

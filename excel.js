@@ -8,14 +8,14 @@
     s.onerror = () => { lib = null; no(new Error("The Excel tool could not load. Check your connection.")); };
     document.head.append(s);
   }));
-  const csvRows = text => text.replace(/^\uFEFF/, "").split(/\r?\n/).map(l => (l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g) || []).map(c => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"').trim()).slice(0, l.split('"').length > 1 ? undefined : l.split(",").length));
+  const csvRows = text => (/^[^,\n]*;/.test(text) ? text.replace(/;/g, ",") : text).replace(/^\uFEFF/, "").split(/\r?\n/).map(l => (l.match(/("(?:[^"]|"")*"|[^,]*)(,|$)/g) || []).map(c => c.replace(/,$/, "").replace(/^"|"$/g, "").replace(/""/g, '"').trim()).slice(0, l.split('"').length > 1 ? undefined : l.split(",").length));
   async function read(file) {
     if (file.size > 2 * 1024 * 1024) throw new Error("Choose a file under 2 MB.");
     let rows = [];
     if (/\.xlsx$/i.test(file.name)) {
       const book = new (await excel()).Workbook();
       await book.xlsx.load(await file.arrayBuffer());
-      book.worksheets[0].eachRow(r => { const out = []; for (let i = 1; i <= r.cellCount; i++) out.push(String(r.getCell(i).text ?? "").trim()); rows.push(out); });
+      book.worksheets[0].eachRow(r => { const out = []; for (let i = 1; i <= r.cellCount; i++) out.push(String(r.getCell(i).result ?? r.getCell(i).text ?? "").trim()); rows.push(out); });
     } else if (/\.(csv|txt)$/i.test(file.name)) rows = csvRows(await file.text());
     else throw new Error("Use an .xlsx or .csv file.");
     return rows.filter(r => r.some(Boolean));
@@ -46,7 +46,7 @@
   }
   function results(form) {
     const trs = [...form.querySelectorAll("tr")], heads = [...trs[0].children].slice(1).map(th => th.textContent.replace(/\s*\([^)]*\)\s*$/, "").trim());
-    const body = trs.slice(1), name = tr => tr.children[0].textContent.trim();
+    const body = trs.slice(1), name = tr => tr.children[0].textContent.replace(/\s+/g, " ").trim();
     const box = document.createElement("div"); box.className = "xl-tools";
     const file = document.createElement("input"); file.type = "file"; file.accept = ".xlsx,.csv"; file.setAttribute("aria-label", "Upload results file");
     box.append("Upload results:", file, button("Download result sample", () => sample("results-sample.xlsx", [["Name", ...heads], ...body.map(tr => [name(tr), ...[...tr.querySelectorAll("input")].map(i => i.value === "" ? "" : +i.value)])])));
@@ -58,7 +58,7 @@
         if (cols.every(c => c < 0)) throw new Error("No matching score columns. Use the sample file.");
         const changes = [], unknown = [], bad = [];
         for (const r of rows) {
-          const tr = body.find(t => name(t).toUpperCase() === (r[0] || "").toUpperCase());
+          const tr = body.find(t => name(t).toUpperCase() === (r[0] || "").replace(/\s+/g, " ").toUpperCase());
           if (!tr) { unknown.push(r[0]); continue; }
           const inputs = tr.querySelectorAll("input");
           cols.forEach((c, i) => {
@@ -69,13 +69,28 @@
           });
         }
         if (bad.length) throw new Error("Nothing was loaded. Fix these marks: " + bad.slice(0, 5).join("; "));
-        changes.forEach(([el, v]) => { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); });
-        alert(`${changes.length} mark(s) loaded${unknown.length ? `; not found: ${unknown.slice(0, 5).join(", ")}` : ""}. Check them, then press Save marks.`);
+        if (!changes.length) throw new Error("No marks to import. Check the names against the sample file.");
+        if (confirm(`Save ${changes.length} mark(s) now?${unknown.length ? ` Not found: ${unknown.slice(0, 5).join(", ")}` : ""}`)) {
+          changes.forEach(([el, v]) => el.value = v);
+          form.dispatchEvent(new CustomEvent("bulksave", { detail: [...new Set(changes.map(c => c[0]))] }));
+        }
       } catch (e) { alert(e.message); }
       file.value = "";
     };
   }
+  let navy = false;
+  try { navy = localStorage.getItem("rx_navy") === "1"; } catch (e) {}
+  document.body.classList.toggle("navy", navy);
+  const mode = () => {
+    const first = document.querySelector("#view .sheet, #view .cert");
+    if (!first || document.getElementById("navyBtn")) return;
+    const b = document.createElement("button"); b.type = "button"; b.id = "navyBtn"; b.className = "btn no-print";
+    const label = () => b.textContent = document.body.classList.contains("navy") ? "Sky blue mode" : "Dark mode";
+    b.onclick = () => { const on = document.body.classList.toggle("navy"); label(); try { localStorage.setItem("rx_navy", on ? "1" : "0"); } catch (e) {} };
+    label(); first.before(b);
+  };
   const scan = () => {
+    mode();
     const input = document.querySelector("form#add input#csv:not([data-xl])");
     if (input) { input.dataset.xl = 1; students(input); }
     const form = document.querySelector("#view form#f:not([data-xl])");

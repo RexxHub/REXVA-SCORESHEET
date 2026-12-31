@@ -28,3 +28,6 @@
 .cdate{display:block;color:#1f3a8a;font:12px "Times New Roman",serif;margin-bottom:2px}
 @media print{.no-print,.tabs,#cls,h1.no-print{display:none}body,.slip{background:#fff!important;color:#000!important}.slip th,.slip td{color:#000!important;background:#fff!important}.cert{break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
 .ct th{background:#1f2a5c!important;color:#fff!important}.ct td{border-color:#9db8ef}.cband{background:#1f2a5c!important;color:#fff!important}
+.cband,.ct th{background:#38bdf8!important;color:#0b1f3a!important}
+body.navy .cband,body.navy .ct th{background:#1f2a5c!important;color:#fff!important}
+.cband,.ct th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
