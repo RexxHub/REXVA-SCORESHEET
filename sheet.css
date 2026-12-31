@@ -14,3 +14,5 @@
 .sheet textarea{display:block;width:100%;background:var(--p)!important;color:#111!important;border:0!important}
 .sheet .sg{display:flex;justify-content:space-between;gap:20px;margin-top:22px;font-size:13px}
 @media print{@page{size:A4;margin:10mm}.sheet{break-after:page;margin:0;max-width:none}.sheet .wrap{overflow:visible}}
+.sheet th.grp{background:#38bdf8!important;color:#0b1f3a!important}
+body.navy .sheet th.grp{background:#1f2a5c!important;color:#fff!important}

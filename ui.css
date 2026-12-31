@@ -4,3 +4,11 @@ html body :is(.btn,.stat,.card,.topbar nav a,.sidebar nav a),html body :is(.btn,
 html body .topbar nav a:hover{padding-left:revert-layer}
 html body .flash{animation:none!important}
 .xl-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+/* phones: every menu button wraps onto the screen instead of scrolling out of sight */
+@media screen and (max-width:900px){
+html body:not(.examing) .topbar,html body:not(.examing) .topbar .inner{height:auto!important;max-height:none!important;overflow:visible!important}
+html body:not(.examing) .topbar nav{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));grid-column:1/-1;width:100%;overflow:visible!important;gap:6px}
+html body:not(.examing) .topbar nav a{white-space:normal!important;text-align:center;justify-content:center;min-width:0;padding:10px 6px!important}
+html body .tabs{display:flex!important;flex-wrap:wrap!important;gap:6px;overflow:visible!important}
+html body .tabs a{flex:1 1 auto;text-align:center}
+}
