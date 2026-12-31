@@ -8,9 +8,9 @@
 .cert::before{flex:1.3 1 0}.cert::after{flex:1 1 0}
 .ch{text-align:center}
 .cn{margin:0;font:700 25px Arial,sans-serif;color:#12284c}
-.ca{margin:2px 0 8px;font:700 13px "Times New Roman",serif;color:#1f2a5c}
+.ca{margin:2px 0 8px;font:700 13px "Times New Roman",serif;color:#3f5a2a}
 .clogo{width:78px;height:auto;margin:6px auto 12px;display:block}
-.cband{background:#d9d9d9;color:#1f2a5c;font:700 11px "Times New Roman",serif;padding:3px 10px;margin:0 auto 6px;width:62%}
+.cband{background:#d9d9d9;color:#3f5a2a;font:700 11px "Times New Roman",serif;padding:3px 10px;margin:0 auto 6px;width:62%}
 .ctitle{margin:0 0 4px;font:700 14px Arial,sans-serif}
 .ccert{margin:0;font:italic 11px "Times New Roman",serif}
 .cname{margin:6px 0 4px;font:400 31px Georgia,serif;color:#1f3a8a;border-bottom:1px dotted #444;padding-bottom:4px}
@@ -25,9 +25,5 @@
 .cfoot{margin-top:0;padding-top:40px;display:flex;justify-content:space-between;align-items:flex-end}
 .cfoot img{display:block;height:48px;margin-bottom:2px}
 .cfoot b{display:block;color:#12284c;font:700 11px "Times New Roman",serif}
-.cdate{display:block;color:#1f3a8a;font:12px "Times New Roman",serif;margin-bottom:2px}
+.cdate{display:block;color:#b3261e;font:12px "Times New Roman",serif;margin-bottom:2px}
 @media print{.no-print,.tabs,#cls,h1.no-print{display:none}body,.slip{background:#fff!important;color:#000!important}.slip th,.slip td{color:#000!important;background:#fff!important}.cert{break-after:page;print-color-adjust:exact;-webkit-print-color-adjust:exact}}
-.ct th{background:#1f2a5c!important;color:#fff!important}.ct td{border-color:#9db8ef}.cband{background:#1f2a5c!important;color:#fff!important}
-.cband,.ct th{background:#38bdf8!important;color:#0b1f3a!important}
-body.navy .cband,body.navy .ct th{background:#1f2a5c!important;color:#fff!important}
-.cband,.ct th{-webkit-print-color-adjust:exact;print-color-adjust:exact}

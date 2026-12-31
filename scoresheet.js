@@ -61,24 +61,7 @@ async function scores(sub) {
 
   const statusEl = $("saveStatus"), btnUndo = $("btnUndo"), btnRedo = $("btnRedo");
   const undoStack = [], redoStack = [];
-  const timers = new Map();
-  // fixed at render time, so a late save cannot land in another class or term
-  const classId = cur.id, term = period(), ids = new Map(d.students.map(s => [s.n, s.sid]));
-  const keyFor = i => ({ class_id: classId, period: term, student_id: ids.get(i.dataset.n), subject: sub, comp: i.dataset.k });
-  const status = (text, color) => { statusEl.textContent = text; statusEl.style.color = color; };
-  $("f").onsubmit = e => e.preventDefault();
-  $("f").addEventListener("bulksave", async e => {
-    const list = e.detail;
-    list.forEach(i => clearTimeout(timers.get(i)));
-    status("Saving...", "#b06000");
-    for (let at = 0; at < list.length; at += 500) {
-      const part = list.slice(at, at + 500);
-      const { error } = await sb.from("ss_scores").upsert(part.map(i => ({ ...keyFor(i), value: +i.value })), { onConflict: "class_id,period,student_id,subject,comp" });
-      if (error) { status("Save failed: " + error.message, "#d93025"); return alert(`Only ${at} of ${list.length} imported marks were saved: ${error.message}`); }
-      part.forEach(i => { savedMap.set(`${i.dataset.n}|${i.dataset.k}`, i.value); i.dataset.lastCommitted = i.value; });
-    }
-    status("Saved", "#188038"); alert(`${list.length} imported mark(s) saved.`);
-  });
+  let saveTimer = null;
 
   const updateHistoryUI = () => {
     btnUndo.disabled = undoStack.length === 0;
@@ -100,7 +83,7 @@ async function scores(sub) {
     statusEl.textContent = "Saving...";
     statusEl.style.color = "#b06000";
 
-    const key = keyFor(input);
+    const key = { class_id: cur.id, period: period(), student_id: idOf(n), subject: sub, comp: k };
     let res;
     if (raw !== "") {
       res = await sb.from("ss_scores").upsert({ ...key, value: +raw }, { onConflict: "class_id,period,student_id,subject,comp" });
@@ -122,8 +105,8 @@ async function scores(sub) {
   const queueSave = (input) => {
     statusEl.textContent = "Unsaved changes...";
     statusEl.style.color = "#b06000";
-    clearTimeout(timers.get(input));
-    timers.set(input, setTimeout(() => persistSingleCell(input), 600));
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => persistSingleCell(input), 600);
   };
 
   const recordChange = (input) => {
@@ -167,19 +150,19 @@ async function scores(sub) {
     inp.dataset.lastCommitted = inp.value;
     inp.addEventListener("input", () => queueSave(inp));
     inp.addEventListener("change", () => {
-      clearTimeout(timers.get(inp));
+      clearTimeout(saveTimer);
       recordChange(inp);
       persistSingleCell(inp);
     });
     inp.addEventListener("keydown", e => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") {
         e.preventDefault();
-        clearTimeout(timers.get(inp));
+        clearTimeout(saveTimer);
         recordChange(inp);
         e.shiftKey ? doRedo() : doUndo();
       } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "y") {
         e.preventDefault();
-        clearTimeout(timers.get(inp));
+        clearTimeout(saveTimer);
         recordChange(inp);
         doRedo();
       }
@@ -188,55 +171,33 @@ async function scores(sub) {
 
   btnUndo.onclick = doUndo;
   btnRedo.onclick = doRedo;
-  $("sub").onchange = e => { clearTimeout(timers.get(inp)); scores(e.target.value); };
+  $("sub").onchange = e => { clearTimeout(saveTimer); scores(e.target.value); };
   $("f").onsubmit = e => e.preventDefault();
 }
-const SUBJECTS = ['MATHEMATICS','ENGLISH LANGUAGE','BASIC SCIENCE & TECHNOLOGY','CULTURAL & CREATIVE ARTS','IGBO LANGUAGE','FRENCH','BUSINESS STUDIES','NATIONAL VALUE EDUCATION','NIGERIA HISTORY','CHRISTIAN RELIGIOUS STUDIES','PREVOCATIONAL STUDIES'];
-const SENIOR_SUBJECTS = ['MATHEMATICS','ENGLISH LANGUAGE','IGBO LANGUAGE','CITIZENSHIP & HERITAGE STUDIES','GOVERNMENT','FURTHER MATHEMATICS','LITERATURE','BIOLOGY','CHEMISTRY','PHYSICS','FASHION DESIGN & DRESS MAKING','DIGITAL TECHNOLOGY','ECONOMICS','FOOD & NUTRITION','ACCOUNTING','COMMERCE','GEOGRAPHY','TECHNICAL DRAWING','FRENCH','AGRICULTURAL SCIENCE','CHRISTIAN RELIGIOUS STUDIES','CIVIC EDUCATION'];
 function setup() {
   const d = cur?.data || {}, comps = d.comps || [{k:"ha",n:"H/A",m:5},{k:"cw",n:"C/W",m:2},{k:"as",n:"ASS",m:2},{k:"nt",n:"NOTE",m:1},{k:"cat",n:"CAT1",m:10}];
-  const fields = [["name","School name"],["addr","Address"],["phone","School phone"],["email","School email"],["ca","Assessment (CA or exam)"],["session","Session"],["term","Term"]];
-  const box = (id, label, value, extra = "") => `<label>${label}<input id="${id}" value="${esc(value)}" ${extra}></label>`;
-  const row = c => `<div class="comp" data-k="${esc(c.k)}">${`<label>Name<input class="cn" value="${esc(c.n)}"></label><label>Max mark<input class="cm" type="number" min="0" step="any" value="${esc(c.m)}"></label>`}</div>`;
-  $("view").innerHTML = `<form id="f" class="stack">
-  <section class="card"><h2>School details</h2><p class="hint">These appear on every report slip and certificate, for all classes.</p><div class="fields">${fields.map(([k,l]) => box("s_" + k, l, school[k] ?? (k === "name" ? "REXVA SCORESHEET" : ""))).join("")}</div></section>
-  <section class="card"><h2>Class details</h2><p class="hint">Year 7 to 9 is graded A to F. Year 10 to 12 is graded A1 to F9.</p><div class="fields">${box("cn", "Class", cur?.name, 'required list="years"')}<datalist id="years">${[7,8,9,10,11,12].map(y => `<option>YEAR ${y}</option>`).join("")}</datalist>${box("tn", "Class teacher name", d.teacher)}${box("ds", "Designation", d.desig)}</div></section>
-  <div class="cols"><section class="card"><h2>Score columns</h2><p class="hint">Total is out of <b>${comps.reduce((a, c) => a + +c.m, 0)}</b>. Clear a name to remove it.</p><div id="comps">${comps.map(row).join("")}</div>
-    <button type="button" class="btn" id="addc">Add column</button>${box("tt", "Total score (change to rescale)", "", 'type="number" step="any" min="1"')}${box("mk", "Mock mark column name", comps.find(c => c.k === (school.mockSrc || "cat"))?.n)}</section>
-  <section class="card"><h2>Subjects</h2><p class="hint">One subject per line.</p><button type="button" class="btn" id="jun">Junior list</button> <button type="button" class="btn" id="sen">Senior list</button><textarea id="su" rows="12" aria-label="Subjects">${esc((d.subjects || []).join("\n"))}</textarea></section>
-  <section class="card"><h2>Students <span id="count"></span></h2><p class="hint">Add new students, one per line: NAME, M or F. Edit or delete in the Students menu.</p><textarea id="st" rows="6" aria-label="New students"></textarea><p id="have" class="hint"></p></section></div>
-  <button class="btn primary">Save class</button> <button class="btn" type="button" id="new">New class</button></form>
-  ${cur ? `<section class="card"><h2>Teacher assignments</h2><div id="assignBox"></div></section>` : ""}`;
-  const lines = id => $(id).value.split("\n").map(x => x.trim()).filter(Boolean);
+  const fields = [["name","School name"],["addr","Address"],["ca","Assessment (CA or exam)"],["session","Session"],["term","Term"],["phone","School phone"],["email","School email"]];
+  $("view").innerHTML = `<form id="f"><div class="card">${fields.map(([k,l]) => `<label>${l}<input id="s_${k}" value="${esc(school[k] ?? (k === "name" ? "REXVA SCORESHEET" : ""))}"></label>`).join("")}</div>
+  <div class="card"><label>Class name<input id="cn" value="${esc(cur?.name)}" required></label><label>Score columns, one per line: NAME, maximum<textarea id="co" rows="6">${esc(comps.map(c => `${c.n}, ${c.m}`).join("\n"))}</textarea></label>
+  <label>Total score (change to rescale)<input id="tt" type="number" step="any" min="1" placeholder="${comps.reduce((a,c) => a + +c.m, 0)}"></label>
+  <label>Mock mark column name<input id="mk" value="${esc(comps.find(c => c.k === (school.mockSrc || "cat"))?.n)}"></label>
+  <label>Subjects, one per line<textarea id="su" rows="6">${esc((d.subjects || []).join("\n"))}</textarea></label>
+  <p>Students come from the Students menu. The class name here must match theirs.</p></div>
+  <button class="btn primary">Save class</button> <button class="btn" type="button" id="new">New class</button></form>`;
   $("new").onclick = () => { cur = undefined; show(); };
-  $("addc").onclick = () => $("comps").insertAdjacentHTML("beforeend", row({ k: "c" + Math.random().toString(36).slice(2, 8), n: "", m: 10 }));
-  [["jun", () => SUBJECTS], ["sen", () => SENIOR_SUBJECTS]].forEach(([id, list]) => $(id).onclick = () => { if (confirm("Replace the subject list?")) $("su").value = list().join("\n"); });
-  let known = [];
-  if (cur) (async () => {
-    known = (check(await sb.from("ss_students").select("name").eq("class_name", cur.name).order("name").range(0, 999))).map(s => s.name);
-    $("count").textContent = known.length; $("have").textContent = known.join(", ");
-    const people = check(await sb.from("profiles").select("*").eq("role", "teacher").eq("status", "approved")), has = check(await sb.from("ss_assignments").select("*").eq("class_id", cur.id));
-    $("assignBox").innerHTML = `<div class="tbl"><table><tr><th>S/N</th><th>Subject</th><th>Teacher</th></tr>${(cur.data.subjects || []).map((s, i) => `<tr><td>${i + 1}</td><td>${esc(s)}</td><td><select data-s="${esc(s)}" aria-label="Teacher for ${esc(s)}">${opts([["", "Not assigned"], ...people.map(p => [p.id, p.full_name || p.username || "Teacher"])], has.find(a => a.subject === s)?.teacher_id || "")}</select></td></tr>`).join("")}</table></div>`;
-    $("assignBox").querySelectorAll("select").forEach(el => el.onchange = async () => {
-      const key = { class_id: cur.id, subject: el.dataset.s };
-      check(await (el.value ? sb.from("ss_assignments").upsert({ ...key, teacher_id: el.value }) : sb.from("ss_assignments").delete().match(key)));
-    });
-  })();
   $("f").onsubmit = async e => {
     e.preventDefault();
-    const list = [...$("comps").children].map(el => ({ k: el.dataset.k, n: el.querySelector(".cn").value.trim().toUpperCase(), m: +el.querySelector(".cm").value || 0 })).filter(c => c.n);
-    if (!list.length) return alert("Keep at least one score column.");
+    const lines = id => $(id).value.split("\n").map(x => x.trim()).filter(Boolean);
+    const list = lines("co").map(l => { const [n, m] = l.split(",").map(x => x.trim()); return { k: comps.find(c => c.n === n.toUpperCase())?.k || "c" + Math.random().toString(36).slice(2, 8), n: n.toUpperCase(), m: +m || 0 }; });
     const t = +$("tt").value, old = list.reduce((a, c) => a + c.m, 0);
     if (t && old) list.forEach(c => c.m = Math.round(c.m * t / old * 100) / 100);
     fields.forEach(([k]) => school[k] = $("s_" + k).value.trim());
-    school.mockSrc = list.find(c => c.n === $("mk").value.trim().toUpperCase())?.k || list.at(-1).k;
+    school.mockSrc = list.find(c => c.n === $("mk").value.trim().toUpperCase())?.k || list.at(-1)?.k;
     check(await sb.from("ss_school").upsert({ id: 1, data: school }));
-    const data = { ...d, comps: list, teacher: $("tn").value.trim(), desig: $("ds").value.trim(), subjects: lines("su").map(x => x.toUpperCase()) };
+    const data = { ...d, comps: list, subjects: lines("su").map(x => x.toUpperCase()) };
     delete data.students;
-    const rowData = { name: $("cn").value.trim().toUpperCase(), data };
-    cur = check(await (cur ? sb.from("ss_classes").update(rowData).eq("id", cur.id) : sb.from("ss_classes").insert(rowData)).select().single());
-    const fresh = lines("st").map(l => { const [n, g = "M"] = l.split(","); return { name: n.trim().toUpperCase(), sex: /^\s*f/i.test(g) ? "F" : "M", class_name: rowData.name, login_id: newLoginId() }; }).filter(s => s.name && !known.includes(s.name));
-    if (fresh.length) check(await sb.from("ss_students").insert(fresh));
+    const row = { name: $("cn").value.trim().toUpperCase(), data };
+    cur = check(await (cur ? sb.from("ss_classes").update(row).eq("id", cur.id) : sb.from("ss_classes").insert(row)).select().single());
     await load(); alert("Saved"); show();
   };
 }
@@ -294,21 +255,10 @@ reports = async function (mock) {
       <div class="cfoot"><div>${sig(cert.sig)}<b>${esc(cert.coord || "COORDINATOR")}</b></div><div><span class="cdate">${esc(cert.date)}</span><b>DATE</b></div></div></section>`;
     const avg = sum / n, rem = d.rem?.[s.n] || autoRemark(grade(avg), s.n);
     const det = (l, v) => `<div><span>${l}</span><b>${esc(v)}</b></div>`;
-    const subs = (d.subjects || []).map(sub => ({ sub, mine: rows.filter(r => r.student === s.n && r.subject === sub) })).filter(x => x.mine.length);
-    const got = x => d.comps.reduce((a, c) => a + +(x.mine.find(r => r.comp === c.k)?.value || 0), 0), sum2 = subs.reduce((a, x) => a + got(x), 0);
-    const info = (l, v) => `<div><small>${l}</small><b>${esc(v)}</b></div>`;
-    const classic = `<section class="classic"><div class="sh"><img src="brand/logo.png" alt=""><div><div class="sn1">${esc(school.name)}</div><div>${esc(school.addr)}</div></div></div>
-      <div class="band"><b>${esc(school.ca)} CONTINUOUS ASSESSMENT REPORT</b><span>${esc(school.session)} Academic Session</span></div>
-      <div class="info">${info("Student", s.n)}${info("Term", school.term)}${info("Class", cur.name)}${info("Gender", s.g)}${info("No in class", d.students.length)}</div>
-      <table><tr><th>S/N</th><th class="s">Subjects</th>${d.comps.map(c => `<th>${esc(c.n)} (${esc(c.m)})</th>`).join("")}<th>Total (${total})</th><th>Per (100%)</th><th>Grade</th></tr>
-      ${subs.map((x, i) => { const t = got(x), p = total ? t / total * 100 : 0; return `<tr><td>${i + 1}</td><td class="s">${esc(x.sub)}</td>${d.comps.map(c => `<td>${x.mine.find(r => r.comp === c.k)?.value ?? ""}</td>`).join("")}<td><b>${Math.round(t * 10) / 10}</b></td><td>${p.toFixed(1)}</td><td>${grade(p)}</td></tr>`; }).join("")}</table>
-      <div class="sum">${info("Total obtained", `${Math.round(sum2 * 10) / 10} / ${total * subs.length}`)}${info("Overall percentage", avg.toFixed(1) + "%")}${info("Overall grade", grade(avg))}</div>
-      <div class="sig"><label class="w">Remark<textarea data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea></label>
-      <div><small>Class teacher</small><span>${esc(d.teacher)}</span>${sig(d.rsig)}</div><div><small>${esc(school.coordDesig || "Coordinator")}</small>${sig(school.coordSig)}</div></div></section>`;
-    return classic + `<section class="sheet"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><p>${esc(school.phone)}</p><p>${esc(school.email)}</p></div>
+    return `<section class="sheet"><div class="hd"><img src="brand/logo.png" alt=""><h2>${esc(school.name)}</h2><p>${esc(school.addr)}</p><p>${esc(school.phone)}</p><p>${esc(school.email)}</p></div>
       <h3>Score Sheet</h3><p class="dt"><b>Date:</b> ${new Date().toLocaleDateString("en-GB").replace(/\//g, "-")}</p>
       <h4>Student Details</h4><div class="det">${det("Name:", s.n)}${det("Class:", cur.name)}${det("Session:", school.session)}${det("Term:", school.term)}${det("Assessment:", school.ca)}${det("Average:", avg.toFixed(1) + "% (" + grade(avg) + ")")}</div>
-      <h4>Student Score Details</h4><div class="wrap"><table><thead><tr><th class="l" rowspan="2">SUBJECT</th><th colspan="${d.comps.length + 2}" class="grp">Scores</th><th colspan="4" class="grp">Performance</th></tr>
+      <h4>Student Score Details</h4><div class="wrap"><table><thead><tr><th class="l" rowspan="2">SUBJECT</th><th colspan="${d.comps.length + 2}">Scores</th><th colspan="4">Performance</th></tr>
       <tr>${d.comps.map(c => `<th>${esc(c.n)}<br>${esc(c.m)}</th>`).join("")}<th>Total<br>${total}</th><th>Grade</th><th>Excellent</th><th>Good</th><th>Average</th><th>Poor</th></tr></thead><tbody>${list}</tbody></table></div>
       <h4>Remark</h4><textarea rows="2" aria-label="Remark" data-rem="${esc(s.n)}" ${admin ? "" : "readonly"}>${esc(rem)}</textarea>
       <div class="sg"><p><b>Class teacher:</b> ${esc(d.teacher)}<br>${sig(d.rsig)}</p><p><b>${esc(school.coordDesig || "Coordinator")}:</b><br>${sig(school.coordSig)}</p></div></section>`;
