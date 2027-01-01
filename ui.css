@@ -1,3 +1,4 @@
+@charset "utf-8";
 /* smaller buttons, no movement when the pointer enters or leaves */
 html body .btn{border-radius:6px!important;padding:6px 12px!important;min-height:0;border-width:1px!important;font-size:14px}
 html body :is(.btn,.stat,.card,.topbar nav a,.sidebar nav a),html body :is(.btn,.stat,.card,.topbar nav a,.sidebar nav a):is(:hover,:active,:focus){transform:none!important;animation:none!important;transition:none!important}
@@ -22,3 +23,44 @@ html body #view #comps{display:grid;gap:8px}
 html body #view #comps .comp{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:8px}
 html body #view #comps label{min-width:0;margin:0;font-size:14px!important;white-space:nowrap}
 html body #view #comps input{display:block;width:100%!important;min-width:0!important;box-sizing:border-box;min-height:36px!important;padding:6px 8px!important}
+
+/* menu and tab icons */
+.topbar nav a[href="#/scoresheet"]::before{content:"📊" / "";margin-right:7px}
+.topbar nav a[href="#/students"]::before{content:"🎓" / "";margin-right:7px}
+.topbar nav a[href="#/publish"]::before{content:"📣" / "";margin-right:7px}
+.topbar nav a[href="#/parents"]::before{content:"👪" / "";margin-right:7px}
+.topbar nav a[href="#/teachers"]::before{content:"🧑‍🏫" / "";margin-right:7px}
+.tabs a[data-t="scores"]::before{content:"✏️" / "";margin-right:6px}
+.tabs a[data-t="setup"]::before{content:"⚙️" / "";margin-right:6px}
+.tabs a[data-t="assign"]::before{content:"🧑‍🏫" / "";margin-right:6px}
+.tabs a[data-t="reports"]::before{content:"📄" / "";margin-right:6px}
+.tabs a[data-t="mock"]::before{content:"🏅" / "";margin-right:6px}
+.tabs a[data-t="annual"]::before{content:"📅" / "";margin-right:6px}
+.tabs a[data-t="broad"]::before{content:"📋" / "";margin-right:6px}
+.tabs a[data-t="record"]::before{content:"🗓️" / "";margin-right:6px}
+.tabs a[data-t="progress"]::before{content:"📈" / "";margin-right:6px}
+.tabs a[data-t="backup"]::before{content:"💾" / "";margin-right:6px}
+/* remove the Online-ready label at the top right */
+html body .workspacebar .online-ready{display:none!important}
+/* collapsing left menu */
+#navToggle{position:fixed;left:10px;top:10px;z-index:70;width:42px;height:42px;border:0;border-radius:8px;background:#1f2a5c;color:#fff;font-size:20px;cursor:pointer}
+body.authmode #navToggle,body.examing #navToggle{display:none}
+html body:not(.authmode):not(.examing) .topbar .inner{padding-top:58px}
+@media screen and (min-width:901px){
+html body.nav-mini:not(.examing),html body.nav-mini:not(.examing) :is(.workspacebar,.sitefooter,main){--sidebar-width:64px}
+html body.nav-mini .topbar .inner{padding-left:8px!important;padding-right:8px!important}
+html body.nav-mini .topbar :is(.brand,.nav-label,#who,.who){display:none!important}
+html body.nav-mini .topbar nav a{font-size:0!important;justify-content:center;text-align:center;padding:11px 0!important}
+html body.nav-mini .topbar nav a::before{font-size:19px;margin:0!important}
+}
+@media screen and (max-width:900px){html body.nav-mini .topbar nav{display:none!important}}
+@media print{#navToggle,#mBtn,#aiBtn,#aiBox,#down{display:none!important}}
+#mBtn{position:fixed;right:12px;top:10px;z-index:70;padding:8px 12px;border:0;border-radius:6px;background:#1f2a5c;color:#fff;cursor:pointer}
+#mBtn.on{background:#b3261e}
+#down{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#101322;color:#fff;text-align:center;padding:24px}
+#down[hidden],#aiBox[hidden]{display:none}
+#aiBtn{position:fixed;right:14px;bottom:14px;z-index:80;padding:11px 16px;border:0;border-radius:24px;background:#1f2a5c;color:#fff;cursor:pointer}
+#aiBox{position:fixed;right:14px;bottom:70px;z-index:80;width:min(360px,calc(100vw - 28px));max-height:70vh;display:flex;flex-direction:column;gap:8px;padding:12px;background:#fff;color:#111;border:1px solid #cdd5e1;border-radius:12px;box-shadow:0 8px 30px #0005}
+#aiLog{overflow-y:auto;white-space:pre-wrap;font-size:14px;min-height:80px}
+#aiBox textarea{width:100%;background:#f2f5fa!important;color:#111!important}
+#aiBox label{color:#111!important;font-size:12px}

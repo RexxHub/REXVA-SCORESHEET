@@ -55,3 +55,7 @@ body .classic .hd h2{font:700 17px Georgia,serif;margin:6px 0 2px;color:#111!imp
 body .classic .hd p{margin:0;font:12px Calibri,Carlito,Arial,sans-serif}
 /* remark box: same background and border as the overall percentage box */
 html body #view .classic textarea,html body #app .classic textarea,html body .classic .sig textarea{background:#fff!important;color:#111!important;border:1px solid #dbe1ec!important;border-radius:6px!important;width:100%}
+
+/* subject cells and remark use the overall percentage box background */
+html body .classic td.s,html body .classic tr td.s{background:#f2f5fa!important}
+html body .classic textarea,html body #view .classic textarea,html body .classic .sig textarea{background:#f2f5fa!important}
