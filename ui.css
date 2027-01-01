@@ -17,6 +17,9 @@ html body .tabs a{flex:1 1 auto;text-align:center}
 html body #view #f :is(tr,td,input,input:hover,input:focus){transition:none!important;animation:none!important;box-shadow:none!important}
 html body #view #f tr:hover,html body #view #f tr:hover td{background:transparent!important}
 html body #view #f input:focus{outline:2px solid #38bdf8;outline-offset:0}
+/* remove row highlight flashes and transitions in every table */
+html body table :is(tbody tr,tbody tr td,tbody tr th){transition:none!important;animation:none!important}
+html body table tbody tr:hover,html body table tbody tr:hover td,html body table tbody tr:hover th{background:transparent!important}
 /* Setup: score columns fit their card and use the same text size as Subjects */
 html body #view :is(#su,#comps input){font-family:inherit!important;font-size:14px!important;line-height:1.4}
 html body #view #comps{display:grid;gap:8px}
