@@ -45,11 +45,11 @@
     };
   }
   function results(form) {
-    const trs = [...form.querySelectorAll("tr")], heads = [...trs[0].children].slice(1).map(th => th.textContent.replace(/\s*\([^)]*\)\s*$/, "").trim());
+    const trs = [...form.querySelectorAll("tr")], heads = [...trs[0].children].slice(1).filter(c => !c.classList.contains("calc")).map(th => th.textContent.replace(/\s*\([^)]*\)\s*$/, "").trim());
     const body = trs.slice(1), name = tr => tr.children[0].textContent.replace(/\s+/g, " ").trim();
     const box = document.createElement("div"); box.className = "xl-tools";
     const file = document.createElement("input"); file.type = "file"; file.accept = ".xlsx,.csv"; file.setAttribute("aria-label", "Upload results file");
-    box.append("Upload results:", file, button("Download result sample", () => sample("results-sample.xlsx", [["Name", ...heads], ...body.map(tr => [name(tr), ...[...tr.querySelectorAll("input")].map(i => i.value === "" ? "" : +i.value)])])));
+    box.append("Upload results:", file, button("Download result sample", () => sample(`results-${document.getElementById("sub")?.value || "subject"}.xlsx`, [["Name", ...heads], ...body.map(tr => [name(tr), ...[...tr.querySelectorAll("input")].map(i => i.value === "" ? "" : +i.value)])])));
     form.before(box);
     file.onchange = async () => {
       try {
@@ -85,7 +85,7 @@
     const first = document.querySelector("#view .sheet, #view .cert");
     if (!first || document.getElementById("navyBtn")) return;
     const b = document.createElement("button"); b.type = "button"; b.id = "navyBtn"; b.className = "btn no-print";
-    const label = () => b.textContent = document.body.classList.contains("navy") ? "Sky blue mode" : "Dark mode";
+    const label = () => b.textContent = document.body.classList.contains("navy") ? "Orange template" : "Dark mode";
     b.onclick = () => { const on = document.body.classList.toggle("navy"); label(); try { localStorage.setItem("rx_navy", on ? "1" : "0"); } catch (e) {} };
     label(); first.before(b);
   };
