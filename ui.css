@@ -10,6 +10,8 @@ html body .flash{animation:none!important}
 html body .tabs{display:flex!important;flex-wrap:nowrap!important;gap:6px;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap;scrollbar-width:none}
 html body .tabs::-webkit-scrollbar{display:none}
 html body .tabs a{flex:0 0 auto!important;text-align:center;white-space:nowrap}
+html body:not(.examing) .topbar nav a{margin:0;border:1px solid var(--line);border-radius:8px}
+html body:not(.examing) .topbar nav a.on[href="#/scoresheet"]{border-color:var(--accent)}
 }
 /* no flash when moving between score cells */
 html body #view #f :is(tr,td,input,input:hover,input:focus){transition:none!important;animation:none!important;box-shadow:none!important}
