@@ -280,6 +280,14 @@ create table if not exists ss_classes(id uuid primary key default gen_random_uui
 create table if not exists ss_assignments(class_id uuid references ss_classes on delete cascade, subject text, teacher_id uuid references profiles(id) on delete cascade, primary key(class_id,subject));
 create table if not exists ss_scores(class_id uuid references ss_classes on delete cascade, period text, student_id bigint references ss_students on delete cascade,
   subject text, comp text, value numeric not null check (value>=0), primary key(class_id,period,student_id,subject,comp));
+create or replace function ss_round_score_value() returns trigger language plpgsql set search_path=public as $$
+begin
+  new.value := round(new.value, 2);
+  return new;
+end $$;
+drop trigger if exists ss_scores_round_value on ss_scores;
+create trigger ss_scores_round_value before insert or update of value on ss_scores
+for each row execute function ss_round_score_value();
 create or replace function ss_staff() returns boolean language sql security definer stable set search_path=public as
 $$ select exists(select 1 from profiles where id=auth.uid() and role in ('admin','teacher') and status='approved') $$;
 create or replace function ss_teaches(cid uuid, subj text) returns boolean language sql security definer stable set search_path=public as

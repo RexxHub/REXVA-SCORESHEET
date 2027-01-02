@@ -2,6 +2,7 @@
 const Scoresheet = (() => {
 const $ = id => document.getElementById(id);
 const W = t => { const v = school.words?.[t] ?? t; return String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); };
+const roundScore = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 let school = {}, classes = [], cur, tab = "scores", reports;
 const check = r => { if (r.error) { alert(r.error.message); throw r.error; } return r.data; };
 const period = () => [school.session || "", school.term || "", school.ca || ""].join("|");
@@ -74,9 +75,13 @@ async function scores(sub) {
     status("Saving...", "#b06000");
     for (let at = 0; at < list.length; at += 500) {
       const part = list.slice(at, at + 500);
-      const { error } = await sb.from("ss_scores").upsert(part.map(i => ({ ...keyFor(i), value: +i.value })), { onConflict: "class_id,period,student_id,subject,comp" });
+      const { error } = await sb.from("ss_scores").upsert(part.map(i => ({ ...keyFor(i), value: roundScore(i.value) })), { onConflict: "class_id,period,student_id,subject,comp" });
       if (error) { status("Save failed: " + error.message, "#d93025"); return alert(`Only ${at} of ${list.length} imported marks were saved: ${error.message}`); }
-      part.forEach(i => { savedMap.set(`${i.dataset.n}|${i.dataset.k}`, i.value); i.dataset.lastCommitted = i.value; });
+      part.forEach(i => {
+        i.value = String(roundScore(i.value));
+        savedMap.set(`${i.dataset.n}|${i.dataset.k}`, i.value);
+        i.dataset.lastCommitted = i.value;
+      });
     }
     status("Saved", "#188038"); alert(`${list.length} imported mark(s) saved.`);
   });
@@ -89,14 +94,17 @@ async function scores(sub) {
   const persistSingleCell = async (input) => {
     const n = input.dataset.n, k = input.dataset.k, mapKey = `${n}|${k}`;
     const raw = input.value.trim(), prevSaved = savedMap.get(mapKey) ?? "";
-    if (raw === prevSaved) return;
+    if (raw === "" && prevSaved === "") return;
 
     const maxVal = parseFloat(input.max);
-    if (raw !== "" && (isNaN(+raw) || +raw < 0 || (!isNaN(maxVal) && +raw > maxVal))) {
+    const value = raw === "" ? null : roundScore(raw);
+    if (raw !== "" && (!Number.isFinite(value) || value < 0 || (!isNaN(maxVal) && value > maxVal))) {
       statusEl.textContent = `Invalid score (0 - ${maxVal})`;
       statusEl.style.color = "#d93025";
       return;
     }
+    const normalized = value === null ? "" : String(value);
+    if (normalized === prevSaved) { input.value = normalized; return; }
 
     statusEl.textContent = "Saving...";
     statusEl.style.color = "#b06000";
@@ -104,7 +112,7 @@ async function scores(sub) {
     const key = keyFor(input);
     let res;
     if (raw !== "") {
-      res = await sb.from("ss_scores").upsert({ ...key, value: +raw }, { onConflict: "class_id,period,student_id,subject,comp" });
+      res = await sb.from("ss_scores").upsert({ ...key, value }, { onConflict: "class_id,period,student_id,subject,comp" });
     } else {
       res = await sb.from("ss_scores").delete().match(key);
     }
@@ -113,7 +121,11 @@ async function scores(sub) {
       statusEl.textContent = "Save failed: " + res.error.message;
       statusEl.style.color = "#d93025";
     } else {
-      if (raw !== "") savedMap.set(mapKey, raw);
+      if (raw !== "") {
+        savedMap.set(mapKey, normalized);
+        input.value = normalized;
+        input.dataset.lastCommitted = normalized;
+      }
       else savedMap.delete(mapKey);
       statusEl.textContent = "Saved";
       statusEl.style.color = "#188038";
@@ -477,9 +489,24 @@ async function broad() {
   const draw = mode => {
     const { list } = figures(rows, mode === "annual"), subs = cur.data.subjects || [], pos = cur.data.showPos;
     const table = [["Student", ...subs, mode === "annual" ? "Sum of %" : "Total", "Average %", "Grade", ...(pos ? ["Position"] : [])], ...list.map(x => [x.s.n, ...subs.map(s => x.by[s] === undefined ? "" : r1(x.by[s])), r1(x.total), r1(x.avg), grade(x.avg), ...(pos ? [x.pos] : [])])];
-    $("view").innerHTML = `<div class="no-print"><select id="b_mode" aria-label="Period">${opts([["term", "Current term"], ["annual", "Annual"]], mode)}</select> <button class="btn" id="b_xl">Download Excel</button> <button class="btn" onclick="print()">Print</button></div>
-      <div class="card tbl slip"><h3>${esc(school.name)}: ${esc(cur.name)}, ${esc(school.session)}${mode === "annual" ? "" : ", " + esc(school.term) + " term"}</h3><table>${table.map((r, i) => `<tr>${r.map(v => i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`).join("")}</tr>`).join("")}</table></div>`;
+    $("view").innerHTML = `<div class="no-print"><select id="b_mode" aria-label="Period">${opts([["term", "Current term"], ["annual", "Annual"]], mode)}</select> <button class="btn" id="b_xl">Download Excel</button> <button class="btn" id="b_print">Print</button></div>
+      <div class="card tbl slip broadsheet-print"><h3>${esc(school.name)}: ${esc(cur.name)}, ${esc(school.session)}${mode === "annual" ? "" : ", " + esc(school.term) + " term"}</h3><table><thead><tr>${table[0].map(v => `<th>${esc(v)}</th>`).join("")}</tr></thead><tbody>${table.slice(1).map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     $("b_mode").onchange = e => draw(e.target.value);
+    $("b_print").onclick = () => {
+      let pageStyle = document.getElementById("broadsheetPageStyle");
+      if (!pageStyle) {
+        pageStyle = document.createElement("style");
+        pageStyle.id = "broadsheetPageStyle";
+        document.head.append(pageStyle);
+      }
+      pageStyle.textContent = "@page{size:A4 landscape;margin:8mm}";
+      document.body.classList.add("printing-broadsheet");
+      window.addEventListener("afterprint", () => {
+        document.body.classList.remove("printing-broadsheet");
+        pageStyle.remove();
+      }, { once: true });
+      window.print();
+    };
     $("b_xl").onclick = async () => {
       if (!window.ExcelJS) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; s.onload = ok; s.onerror = () => no(new Error("The Excel tool could not load.")); document.head.append(s); });
       const book = new window.ExcelJS.Workbook(), ws = book.addWorksheet("Broadsheet"); table.forEach(r => ws.addRow(r)); ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => c.width = i ? 14 : 30);

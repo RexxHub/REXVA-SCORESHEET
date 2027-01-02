@@ -62,3 +62,14 @@ html body.nav-mini .topbar nav a::before{font-size:19px;margin:0!important}
 #mBtn.on{background:#b3261e}
 #down{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:#101322;color:#fff;text-align:center;padding:24px}
 #down[hidden]{display:none}
+@media print{
+body.printing-broadsheet{display:block!important;min-height:0!important;background:#fff!important}
+body.printing-broadsheet main{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+body.printing-broadsheet #app,body.printing-broadsheet #view{display:block!important;width:100%!important;max-width:none!important;height:auto!important;min-height:0!important;margin:0!important;padding:0!important;overflow:visible!important}
+body.printing-broadsheet .broadsheet-print{display:block!important;width:100%!important;max-width:none!important;overflow:visible!important;break-after:auto!important;page-break-after:auto!important}
+body.printing-broadsheet .broadsheet-print h3{margin:0 0 8px!important;text-align:center;font-size:12pt}
+body.printing-broadsheet .broadsheet-print table{width:100%!important;table-layout:fixed;border-collapse:collapse;font-size:8pt}
+body.printing-broadsheet .broadsheet-print th,body.printing-broadsheet .broadsheet-print td{padding:3px 2px!important;white-space:normal!important;overflow-wrap:anywhere;border:1px solid #888;text-align:center}
+body.printing-broadsheet .broadsheet-print tr{break-inside:avoid;page-break-inside:avoid}
+body.printing-broadsheet .broadsheet-print thead{display:table-header-group}
+}
