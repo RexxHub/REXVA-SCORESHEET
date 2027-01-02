@@ -4,6 +4,21 @@
   const who = () => { try { return me; } catch (e) { return null; } };
   const mBtn = add("button", "mBtn"), cover = add("div", "down", '<h1>Under maintenance</h1><p>Please check back shortly.</p><button type="button" class="btn" id="staff">Admin sign in</button>');
   let down = false, staff = false;
+  // Settings group in the left menu (admins): Backup and Maintenance
+  const nav = document.getElementById("nav");
+  const group = () => {
+    const link = nav.querySelector(':scope > a[href="#/backup"]');
+    if (!link) return;
+    nav.querySelector("#setGroup")?.remove();
+    const box = document.createElement("details"), head = document.createElement("summary");
+    box.id = "setGroup"; head.title = "Settings"; head.innerHTML = '<span aria-hidden="true">&#9881;&#65039;</span><span class="lbl">Settings</span>';
+    let open = false; try { open = localStorage.getItem("rx_settings") === "1"; } catch (e) {}
+    box.open = open || location.hash === "#/backup";
+    box.addEventListener("toggle", () => { try { localStorage.setItem("rx_settings", box.open ? "1" : "0"); } catch (e) {} });
+    mBtn.type = "button"; mBtn.title = "Maintenance mode";
+    box.append(head, link, mBtn); nav.append(box);
+  };
+  if (nav) { new MutationObserver(group).observe(nav, { childList: true }); group(); }
   const draw = () => {
     const u = who();
     cover.hidden = !down || u?.role === "admin" || (staff && !u);

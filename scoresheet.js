@@ -2,6 +2,7 @@
 const Scoresheet = (() => {
 const $ = id => document.getElementById(id);
 const W = t => { const v = school.words?.[t] ?? t; return String(v).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`); };
+const roundScore = value => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 let school = {}, classes = [], cur, tab = "scores", reports;
 const check = r => { if (r.error) { alert(r.error.message); throw r.error; } return r.data; };
 const period = () => [school.session || "", school.term || "", school.ca || ""].join("|");
@@ -15,8 +16,8 @@ async function load() {
   cur = classes.find(c => c.id === cur?.id) || classes[0];
 }
 function show() {
-  const admin = me.role === "admin", tabs = admin ? [["scores","Enter scores"],["setup","Setup"],["assign","Teachers"],["reports","Report slips"],["mock","Mock certificates"],["annual","Annual result"],["broad","Broadsheet"],["record","Class record"],["progress","Progress"],["backup","Backup"]] : [["scores","Enter scores"],["record","Class record"]];
-  app.innerHTML = `<div class="tabs no-print">${tabs.map(([k,l]) => `<a href="#" data-t="${k}" class="${k===tab?"on":""}">${l}</a>`).join("")}</div>
+  const admin = me.role === "admin", tabs = admin ? [["scores","Enter scores"],["setup","Setup"],["assign","Teachers"],["reports","Report slips"],["mock","Mock certificates"],["annual","Annual result"],["broad","Broadsheet"],["record","Class record"],["progress","Progress"]] : [["scores","Enter scores"],["record","Class record"]];
+  app.innerHTML = `<div class="tabs no-print" ${["promote", "past", "backup"].includes(tab) ? "hidden" : ""}>${tabs.map(([k,l]) => `<a href="#" data-t="${k}" class="${k===tab?"on":""}">${l}</a>`).join("")}</div>
   <h1 class="no-print">Scoresheet</h1><select id="cls" class="no-print" aria-label="Class">${opts(classes.map(c => [c.id, c.name]), cur?.id)}</select><div id="view"></div>`;
   app.querySelectorAll("[data-t]").forEach(a => a.onclick = e => { e.preventDefault(); tab = a.dataset.t; show(); });
   $("cls").onchange = e => { cur = classes.find(c => c.id === e.target.value); show(); };
@@ -26,7 +27,7 @@ function show() {
 function open() {
   if (tab === "backup") return backup();
   if (!cur) return $("view").innerHTML = "<p>No class yet. The admin creates one in Setup, then assigns teachers.</p>";
-  ({ scores, assign, reports: () => reports(false), mock: () => reports(true), annual, broad, record, progress })[tab]();
+  ({ scores, assign, reports: () => reports(false), mock: () => reports(true), annual, broad, record, progress, promote, past })[tab]();
 }
 async function students() {
   const list = check(await sb.from("ss_students").select("*").eq("class_name", cur.name).eq("active", true).order("name").range(0, 999));
@@ -74,9 +75,13 @@ async function scores(sub) {
     status("Saving...", "#b06000");
     for (let at = 0; at < list.length; at += 500) {
       const part = list.slice(at, at + 500);
-      const { error } = await sb.from("ss_scores").upsert(part.map(i => ({ ...keyFor(i), value: +i.value })), { onConflict: "class_id,period,student_id,subject,comp" });
+      const { error } = await sb.from("ss_scores").upsert(part.map(i => ({ ...keyFor(i), value: roundScore(i.value) })), { onConflict: "class_id,period,student_id,subject,comp" });
       if (error) { status("Save failed: " + error.message, "#d93025"); return alert(`Only ${at} of ${list.length} imported marks were saved: ${error.message}`); }
-      part.forEach(i => { savedMap.set(`${i.dataset.n}|${i.dataset.k}`, i.value); i.dataset.lastCommitted = i.value; });
+      part.forEach(i => {
+        i.value = String(roundScore(i.value));
+        savedMap.set(`${i.dataset.n}|${i.dataset.k}`, i.value);
+        i.dataset.lastCommitted = i.value;
+      });
     }
     status("Saved", "#188038"); alert(`${list.length} imported mark(s) saved.`);
   });
@@ -89,14 +94,17 @@ async function scores(sub) {
   const persistSingleCell = async (input) => {
     const n = input.dataset.n, k = input.dataset.k, mapKey = `${n}|${k}`;
     const raw = input.value.trim(), prevSaved = savedMap.get(mapKey) ?? "";
-    if (raw === prevSaved) return;
+    if (raw === "" && prevSaved === "") return;
 
     const maxVal = parseFloat(input.max);
-    if (raw !== "" && (isNaN(+raw) || +raw < 0 || (!isNaN(maxVal) && +raw > maxVal))) {
+    const value = raw === "" ? null : roundScore(raw);
+    if (raw !== "" && (!Number.isFinite(value) || value < 0 || (!isNaN(maxVal) && value > maxVal))) {
       statusEl.textContent = `Invalid score (0 - ${maxVal})`;
       statusEl.style.color = "#d93025";
       return;
     }
+    const normalized = value === null ? "" : String(value);
+    if (normalized === prevSaved) { input.value = normalized; return; }
 
     statusEl.textContent = "Saving...";
     statusEl.style.color = "#b06000";
@@ -104,7 +112,7 @@ async function scores(sub) {
     const key = keyFor(input);
     let res;
     if (raw !== "") {
-      res = await sb.from("ss_scores").upsert({ ...key, value: +raw }, { onConflict: "class_id,period,student_id,subject,comp" });
+      res = await sb.from("ss_scores").upsert({ ...key, value }, { onConflict: "class_id,period,student_id,subject,comp" });
     } else {
       res = await sb.from("ss_scores").delete().match(key);
     }
@@ -113,7 +121,11 @@ async function scores(sub) {
       statusEl.textContent = "Save failed: " + res.error.message;
       statusEl.style.color = "#d93025";
     } else {
-      if (raw !== "") savedMap.set(mapKey, raw);
+      if (raw !== "") {
+        savedMap.set(mapKey, normalized);
+        input.value = normalized;
+        input.dataset.lastCommitted = normalized;
+      }
       else savedMap.delete(mapKey);
       statusEl.textContent = "Saved";
       statusEl.style.color = "#188038";
@@ -477,9 +489,24 @@ async function broad() {
   const draw = mode => {
     const { list } = figures(rows, mode === "annual"), subs = cur.data.subjects || [], pos = cur.data.showPos;
     const table = [["Student", ...subs, mode === "annual" ? "Sum of %" : "Total", "Average %", "Grade", ...(pos ? ["Position"] : [])], ...list.map(x => [x.s.n, ...subs.map(s => x.by[s] === undefined ? "" : r1(x.by[s])), r1(x.total), r1(x.avg), grade(x.avg), ...(pos ? [x.pos] : [])])];
-    $("view").innerHTML = `<div class="no-print"><select id="b_mode" aria-label="Period">${opts([["term", "Current term"], ["annual", "Annual"]], mode)}</select> <button class="btn" id="b_xl">Download Excel</button> <button class="btn" onclick="print()">Print</button></div>
-      <div class="card tbl slip"><h3>${esc(school.name)}: ${esc(cur.name)}, ${esc(school.session)}${mode === "annual" ? "" : ", " + esc(school.term) + " term"}</h3><table>${table.map((r, i) => `<tr>${r.map(v => i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`).join("")}</tr>`).join("")}</table></div>`;
+    $("view").innerHTML = `<div class="no-print"><select id="b_mode" aria-label="Period">${opts([["term", "Current term"], ["annual", "Annual"]], mode)}</select> <button class="btn" id="b_xl">Download Excel</button> <button class="btn" id="b_print">Print</button></div>
+      <div class="card tbl slip broadsheet-print"><h3>${esc(school.name)}: ${esc(cur.name)}, ${esc(school.session)}${mode === "annual" ? "" : ", " + esc(school.term) + " term"}</h3><table><thead><tr>${table[0].map(v => `<th>${esc(v)}</th>`).join("")}</tr></thead><tbody>${table.slice(1).map(r => `<tr>${r.map(v => `<td>${esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     $("b_mode").onchange = e => draw(e.target.value);
+    $("b_print").onclick = () => {
+      let pageStyle = document.getElementById("broadsheetPageStyle");
+      if (!pageStyle) {
+        pageStyle = document.createElement("style");
+        pageStyle.id = "broadsheetPageStyle";
+        document.head.append(pageStyle);
+      }
+      pageStyle.textContent = "@page{size:A4 landscape;margin:8mm}";
+      document.body.classList.add("printing-broadsheet");
+      window.addEventListener("afterprint", () => {
+        document.body.classList.remove("printing-broadsheet");
+        pageStyle.remove();
+      }, { once: true });
+      window.print();
+    };
     $("b_xl").onclick = async () => {
       if (!window.ExcelJS) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"; s.onload = ok; s.onerror = () => no(new Error("The Excel tool could not load.")); document.head.append(s); });
       const book = new window.ExcelJS.Workbook(), ws = book.addWorksheet("Broadsheet"); table.forEach(r => ws.addRow(r)); ws.getRow(1).font = { bold: true }; ws.columns.forEach((c, i) => c.width = i ? 14 : 30);
@@ -517,10 +544,94 @@ async function progress() {
   };
   draw(false);
 }
+/* ===== promotion and past results ===== */
+async function promote() {
+  const d = cur.data, from = cur.name, { list } = figures(await classRows(cur.id), true);
+  const n = from.match(/\d+/), next = n ? from.replace(n[0], +n[0] + 1) : "";
+  const targets = [["", "Choose the next class"], ...classes.filter(c => c.name !== from).map(c => [c.name, c.name]), ["GRADUATED", "Graduated (final year)"]];
+  $("view").innerHTML = `<div class="card"><label>Move promoted pupils to<select id="pr_to">${opts(targets, classes.some(c => c.name === next) ? next : "")}</select></label>
+    <p class="hint">Session ${esc(school.session)}. Promote the highest class first.</p><button class="btn" id="pr_all">Mark all promoted</button> <button class="btn" id="pr_undo">Undo last promotion</button>
+    <div class="pm-list">${d.students.map(s => { const x = list.find(y => y.s.sid === s.sid); return `<div class="pm-row"><span class="pm-name">${esc(s.n)}</span><span class="pm-avg">${x ? x.avg.toFixed(1) + "%" : "No marks"}</span><span class="pm-pick"><label><input type="radio" name="p${s.sid}" value="yes" data-id="${s.sid}"> Promoted</label><label><input type="radio" name="p${s.sid}" value="no"> Not promoted</label></span></div>`; }).join("")}</div>
+    <button class="btn primary" id="pr_go" disabled>Publish promotion</button><p class="hint" id="pr_note" role="status">Mark every pupil to publish.</p></div>`;
+  const ready = () => {
+    const ok = $("pr_to").value && d.students.length && $("view").querySelectorAll('input[type="radio"]:checked').length === d.students.length;
+    $("pr_go").disabled = !ok; $("pr_note").textContent = ok ? "Not published yet." : "Choose the next class and mark every pupil to publish.";
+  };
+  $("view").querySelectorAll('input[type="radio"], #pr_to').forEach(i => i.onchange = ready);
+  $("pr_all").onclick = () => { $("view").querySelectorAll('input[value="yes"]').forEach(i => i.checked = true); ready(); };
+  $("pr_go").onclick = async () => {
+    const to = $("pr_to").value, picked = [...$("view").querySelectorAll('input[type="radio"]:checked')];
+    if (!to) return alert("Choose the next class.");
+    if (picked.length !== d.students.length) return alert("Mark every pupil as promoted or not promoted.");
+    const ids = picked.filter(i => i.value === "yes").map(i => +i.dataset.id);
+    if (!ids.length) return alert("No pupil is marked as promoted.");
+    if (!confirm(`Move ${ids.length} pupil(s) from ${from} to ${to}? ${d.students.length - ids.length} will stay.`)) return;
+    check(await sb.rpc("ss_promote", { p_from: from, p_to: to, p_ids: ids }));
+    alert(`Promotion published: ${ids.length} pupil(s) moved to ${to}.`); show();
+  };
+  $("pr_undo").onclick = async () => {
+    if (!confirm("Undo the last promotion made in the school?")) return;
+    const what = check(await sb.rpc("ss_undo_promotion"));
+    alert("Undone: " + what); show();
+  };
+}
+async function past() {
+  $("cls").style.setProperty("display", "none", "important");
+  const rows = await pages(() => sb.from("ss_scores").select("class_id,period,student_id,subject,comp").order("class_id").order("period").order("student_id").order("subject").order("comp"));
+  const pupils = await pages(() => sb.from("ss_students").select("id,name,sex,login_id").order("name").order("id"));
+  const uniq = a => [...new Set(a)], nameOf = id => classes.find(c => c.id === id)?.name || "";
+  const sessionOf = r => r.period.split("|")[0].trim(), termOf = r => r.period.split("|")[1].trim().toUpperCase(), labelOf = p => `${p.split("|")[1]} term, ${p.split("|")[2]}`;
+  const btn = (classId, period, session, text, sid) => `<button class="btn" data-c="${esc(classId)}" data-p="${esc(period || "")}" data-y="${esc(session)}" data-s="${sid || ""}">${esc(text)}</button> `;
+  const folder = (title, body) => `<details class="card"><summary>&#128193; ${esc(title)}</summary>${body}</details>`;
+  const tree = uniq(rows.map(sessionOf)).sort().reverse().map(se => {
+    const mine = rows.filter(r => sessionOf(r) === se);
+    const terms = uniq(mine.map(termOf)).sort().map(t => folder(`${t} term`, uniq(mine.filter(r => termOf(r) === t).map(r => r.class_id + "~" + r.period)).map(k => { const [c, p] = k.split("~"); return btn(c, p, se, `${nameOf(c)}, ${p.split("|")[2]}`); }).join(""))).join("");
+    return folder(se, terms + folder("Annual result", uniq(mine.map(r => r.class_id)).map(c => btn(c, "", se, nameOf(c))).join("")));
+  }).join("");
+  $("view").innerHTML = `<div class="card"><label>Find a pupil<input id="pa_q" type="search" placeholder="Type at least 2 letters of the name"></label><div id="pa_found"></div></div>${tree || "<p>No saved results yet.</p>"}`;
+  const open = async b => {
+    const { c, p, y, s } = b.dataset, isYear = !p;
+    const ids = uniq(rows.filter(r => r.class_id === c && (isYear ? sessionOf(r) === y : r.period === p)).map(r => r.student_id));
+    const studs = pupils.filter(x => ids.includes(x.id)).map(x => ({ sid: x.id, g: x.sex, n: pupils.filter(z => ids.includes(z.id) && z.name === x.name).length > 1 ? `${x.name} (${x.login_id.slice(-4)})` : x.name }));
+    const keepSchool = school, keepClass = cur, klass = classes.find(k => k.id === c);
+    if (!klass) return alert("That class no longer exists.");
+    const [session, term, ca] = isYear ? [y, "", ""] : p.split("|");
+    school = { ...school, session, term, ca };
+    cur = { ...klass, data: { ...klass.data, students: studs } };
+    try {
+      await (isYear ? annual() : reports(false));
+      $("view").querySelectorAll(".card.no-print").forEach(el => el.remove());
+      $("view").querySelectorAll("textarea").forEach(t => { t.readOnly = true; t.onchange = null; });
+      // for a name search, keep only that pupil (positions still count the whole class)
+      const only = s && studs.find(x => x.sid === +s)?.n;
+      if (only) $("view").querySelectorAll(".sheet, .classic").forEach(sec => { if (sec.querySelector("[data-rem]")?.dataset.rem !== only) sec.remove(); });
+      const back = document.createElement("button"); back.className = "btn no-print"; back.textContent = "Back to folders"; back.onclick = () => past(); $("view").prepend(back);
+    } finally { school = keepSchool; cur = keepClass; }
+  };
+  const bind = box => box.querySelectorAll("button[data-c]").forEach(b => b.onclick = () => open(b).catch(e => alert(e.message)));
+  bind($("view"));
+  $("pa_q").oninput = e => {
+    const q = e.target.value.trim().toUpperCase(), box = $("pa_found");
+    const found = q.length < 2 ? [] : pupils.filter(x => x.name.toUpperCase().includes(q)).slice(0, 10);
+    box.innerHTML = found.map(x => {
+      const list = uniq(rows.filter(r => r.student_id === x.id).map(r => r.class_id + "~" + r.period)).sort((a, b) => b.split("~")[1].localeCompare(a.split("~")[1]));
+      return `<p><b>${esc(x.name)}</b> (${esc(x.login_id)})<br>${list.map(k => { const [c, p] = k.split("~"); return btn(c, p, p.split("|")[0], `${p.split("|")[0]}, ${labelOf(p)}, ${nameOf(c)}`, x.id); }).join("") || "No saved results"}</p>`;
+    }).join("") || (q.length < 2 ? "" : "<p>No pupil found.</p>");
+    bind(box);
+  };
+}
 const parent = async () => {
-  const results = check(await sb.rpc("ss_parent_results"));
-  app.innerHTML = `<div class="card no-print"><h2>Scoresheet results</h2>${results.length ? `<select id="pick" aria-label="Result">${opts(results.map((r, i) => [String(i), `${r.student}, ${r.class}, ${r.session}, ${r.term} term, ${r.ca}`]), "0")}</select>
-    <p><button class="btn" id="slip">Report slip</button> <button class="btn" id="cert">Mock certificate</button> <button class="btn" id="year" hidden>Annual result</button></p>` : "<p>No published result yet. A child appears here after the school approves your link and publishes the result.</p>"}</div>
+  const all = check(await sb.rpc("ss_parent_results"));
+  document.body.classList.add("parent-view");
+  const results = all.filter(x => x.term !== "ANNUAL"), years = new Map();
+  all.filter(x => x.term === "ANNUAL").forEach(x => {
+    const k = `${x.key}|${x.class}|${x.session}`;
+    if (!years.has(k)) years.set(k, { ...x, ca: "", list: [] });
+    years.get(k).list.push(x);
+  });
+  results.push(...years.values());
+  app.innerHTML = `<div class="card no-print"><h2>Scoresheet results</h2>${results.length ? `<select id="pick" aria-label="Result">${opts(results.map((r, i) => [String(i), r.list ? `${r.student}, ${r.class}, ${r.session}, Annual result` : `${r.student}, ${r.class}, ${r.session}, ${r.term} term, ${r.ca}`]), "0")}</select>
+    <p><button class="btn" id="slip">Report slip</button> <button class="btn" id="cert">Mock certificate</button></p>` : "<p>No published result yet. A child appears here after the school approves your link and publishes the result.</p>"}</div>
     <div class="card no-print"><h2>Add a child</h2><form id="kid"><input name="sid" placeholder="Child's Login ID" required maxlength="40"><input name="cname" placeholder="Child's name" required maxlength="80"><input name="rel" placeholder="Relationship" required maxlength="30"><button class="btn primary">Send to school</button></form></div><div id="view"></div>`;
   $("kid").onsubmit = async e => {
     e.preventDefault();
@@ -530,25 +641,24 @@ const parent = async () => {
   if (!results.length) return;
   const open = mock => {
     const r = results[+$("pick").value];
+    document.body.classList.toggle("navy", r.template === "alternate");
+    $("cert").hidden = !!r.list; $("slip").textContent = r.list ? "Annual result" : "Report slip";
     school = { ...r.school, session: r.session, term: r.term, ca: r.ca };
+    if (r.list) {
+      cur = { name: r.class, data: { ...r.data, students: [{ sid: 1, n: r.student }] } };
+      return annual(r.list.flatMap(x => x.rows.map(m => ({ student_id: 1, subject: m.subject, comp: m.comp, value: m.value, period: m.period }))));
+    }
     cur = { name: r.class, key: r.key, subs: new Set(r.rows.map(x => x.subject)), data: { ...r.data, students: [{ n: r.student }] } };
     marks = async () => r.rows;
-    $("year").hidden = !yearOf(r).some(x => x.term === "3RD");
     reports(mock);
-  };
-  // built only from terms the school has published
-  const yearOf = r => results.filter(x => x.key === r.key && x.class === r.class && x.session === r.session);
-  $("year").onclick = () => {
-    const r = results[+$("pick").value], list = yearOf(r), last = list.find(x => x.term === "3RD");
-    school = { ...last.school, session: last.session };
-    cur = { name: last.class, data: { ...last.data, students: [{ sid: 1, n: last.student }] } };
-    annual(list.flatMap(x => x.rows.map(m => ({ student_id: 1, subject: m.subject, comp: m.comp, value: m.value, period: `${x.session}|${x.term}|${x.ca}` }))));
   };
   $("pick").onchange = () => open(false); $("slip").onclick = () => open(false); $("cert").onclick = () => open(true);
   open(false);
 };
 return async () => {
   if (me.role === "parent") return parent();
+  const page = location.hash.replace("#/", ""), side = ["promote", "past", "backup"];
+  if (side.includes(page)) tab = page; else if (side.includes(tab)) tab = "scores";
   await load(); show();
 };
 })();

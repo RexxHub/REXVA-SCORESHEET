@@ -97,7 +97,9 @@ function nav() {
     if (me.role === "admin") links += a("/parents", "Parents", h === "/parents") + a("/upload", "Upload results", h === "/upload") + a("/teachers", "Teachers", h === "/teachers") + a("/teacher-subjects", "Teachers by subject", h === "/teacher-subjects");
   }
   const item = (path, text) => a(path, text, h === path || (path === "/scoresheet" && h === "/"));
+  const side = me.role === "admin" ? item("/promote", "Promotion") + item("/past", "Past results") + item("/backup", "Backup") : "";
   links = item("/scoresheet", "Scoresheet") + (me.role === "admin" ? item("/students", "Students") + item("/publish", "Publish results") + item("/parents", "Parents") + item("/teachers", "Teachers") : "");
+  links += side;
   n.innerHTML = links;
   const initials = String(me.full_name || "R").trim().charAt(0).toUpperCase() || "R";
   const roleLabel = me.role === "admin" ? "Admin" : me.role.charAt(0).toUpperCase() + me.role.slice(1);
@@ -322,7 +324,7 @@ async function route() {
     if (h === "/teacher-subjects" && me.role === "admin") return await teacherSubjectsView();
     if (h === "/students" && me.role === "admin") return await studentsView();
     if (h === "/publish" && me.role === "admin") return await publishView();
-    if (h === "/scoresheet") return await Scoresheet();
+    if (["/scoresheet", "/promote", "/past", "/backup"].includes(h)) return await Scoresheet();
     if (h === "/subjects") return await subjectsView();
     if (p[1] === "subject") return await subjectView(decodeURIComponent(p[2] || ""));
     if (p[1] === "exam" && p[3] === "attempt") return await attemptView(+p[2], +p[4]);
@@ -337,8 +339,9 @@ async function publishView() {
   if (error) throw error;
   app.innerHTML = `<div class="card"><h2>Publish results to parents</h2><form id="pub">
     <label>Class<input name="class_name" required maxlength="40"></label><label>Session<input name="session" required maxlength="20" placeholder="2026/2027"></label>
-    <label>Term<select name="term"><option>1ST</option><option>2ND</option><option>3RD</option></select></label><button class="btn primary">Publish</button></form></div>
-    <div class="card"><h2>Published</h2>${data.length ? data.map((r, i) => `<p>${esc(r.class_name)}, ${esc(r.session)}, ${esc(r.term)} term <button class="btn" data-i="${i}">Unpublish</button></p>`).join("") : `<p class="muted">Nothing published yet.</p>`}</div>`;
+    <label>Term<select name="term"><option>1ST</option><option>2ND</option><option>3RD</option><option value="ANNUAL">ANNUAL RESULT</option></select></label>
+    <label>Result template<select name="template"><option value="orange">Orange</option><option value="alternate">Dark mode template</option></select></label><button class="btn primary">Publish</button></form></div>
+    <div class="card"><h2>Published</h2>${data.length ? data.map((r, i) => `<p>${esc(r.class_name)}, ${esc(r.session)}, ${esc(r.term)}, ${r.template === "alternate" ? "dark mode" : "orange"} template <button class="btn" data-i="${i}">Unpublish</button></p>`).join("") : `<p class="muted">Nothing published yet.</p>`}</div>`;
   const done = ({ error: e }) => e ? alert(e.message) : publishView();
   document.getElementById("pub").onsubmit = async e => {
     e.preventDefault();

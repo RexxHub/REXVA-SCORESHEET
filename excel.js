@@ -83,7 +83,7 @@
   document.body.classList.toggle("navy", navy);
   const mode = () => {
     const first = document.querySelector("#view .sheet, #view .cert");
-    if (!first || document.getElementById("navyBtn")) return;
+    if (!first || document.getElementById("navyBtn") || document.body.classList.contains("parent-view")) return;
     const b = document.createElement("button"); b.type = "button"; b.id = "navyBtn"; b.className = "btn no-print";
     const label = () => b.textContent = document.body.classList.contains("navy") ? "Orange template" : "Dark mode";
     b.onclick = () => { const on = document.body.classList.toggle("navy"); label(); try { localStorage.setItem("rx_navy", on ? "1" : "0"); } catch (e) {} };
