@@ -5,13 +5,11 @@ html body:not(.authmode) :is(.btn,.stat,.card,.topbar nav a,.sidebar nav a),html
 html body .topbar nav a:hover{padding-left:revert-layer}
 html body .flash{animation:none!important}
 .xl-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
-/* phones: every menu button wraps onto the screen instead of scrolling out of sight */
+/* keep mobile scoresheet tabs in one horizontally scrollable row */
 @media screen and (max-width:900px){
-html body:not(.examing) .topbar,html body:not(.examing) .topbar .inner{height:auto!important;max-height:none!important;overflow:visible!important}
-html body:not(.examing) .topbar nav{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));grid-column:1/-1;width:100%;overflow:visible!important;gap:6px}
-html body:not(.examing) .topbar nav a{white-space:normal!important;text-align:center;justify-content:center;min-width:0;padding:10px 6px!important}
-html body .tabs{display:flex!important;flex-wrap:wrap!important;gap:6px;overflow:visible!important}
-html body .tabs a{flex:1 1 auto;text-align:center}
+html body .tabs{display:flex!important;flex-wrap:nowrap!important;gap:6px;overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap;scrollbar-width:none}
+html body .tabs::-webkit-scrollbar{display:none}
+html body .tabs a{flex:0 0 auto!important;text-align:center;white-space:nowrap}
 }
 /* no flash when moving between score cells */
 html body #view #f :is(tr,td,input,input:hover,input:focus){transition:none!important;animation:none!important;box-shadow:none!important}
@@ -48,7 +46,7 @@ html body .workspacebar .online-ready{display:none!important}
 /* collapsing left menu */
 #navToggle{position:fixed;left:10px;top:10px;z-index:70;width:42px;height:42px;border:0;border-radius:8px;background:#1f2a5c;color:#fff;font-size:20px;cursor:pointer}
 body.authmode #navToggle,body.examing #navToggle{display:none}
-html body:not(.authmode):not(.examing) .topbar .inner{padding-top:58px}
+@media screen and (min-width:901px){html body:not(.authmode):not(.examing) .topbar .inner{padding-top:58px}}
 @media screen and (min-width:901px){
 html body.nav-mini:not(.examing),html body.nav-mini:not(.examing) :is(.workspacebar,.sitefooter,main){--sidebar-width:64px}
 html body.nav-mini .topbar .inner{padding-left:8px!important;padding-right:8px!important}
@@ -56,7 +54,7 @@ html body.nav-mini .topbar :is(.brand,.nav-label,#who,.who){display:none!importa
 html body.nav-mini .topbar nav a{font-size:0!important;justify-content:center;text-align:center;padding:11px 0!important}
 html body.nav-mini .topbar nav a::before{font-size:19px;margin:0!important}
 }
-@media screen and (max-width:900px){html body.nav-mini .topbar nav{display:none!important}}
+@media screen and (max-width:900px){html body:not(.examing) #navToggle{display:none!important}}
 @media print{#navToggle,#mBtn,#down{display:none!important}}
 #mBtn{position:fixed;right:12px;top:10px;z-index:70;padding:8px 12px;border:0;border-radius:6px;background:#1f2a5c;color:#fff;cursor:pointer}
 #mBtn.on{background:#b3261e}
@@ -95,7 +93,7 @@ html body.parent-view #app #navyBtn{display:none!important}
 html body:not(.authmode):not(.examing){height:auto!important;min-height:100%;overflow-y:auto!important}
 html body:not(.authmode):not(.examing) :is(#app,#view,.maincol,.shell,main){height:auto!important;max-height:none!important;overflow-y:visible!important;min-width:0}
 html body #view :is(.sheet,.classic){overflow-x:auto;touch-action:auto}
-html body:not(.examing) .topbar nav{overflow-y:auto!important}
+@media screen and (min-width:901px){html body:not(.examing) .topbar nav{overflow-y:auto!important}}
 .topbar nav a[href="#/promote"]::before{content:"⬆️" / "";margin-right:7px}
 .topbar nav a[href="#/past"]::before{content:"📁" / "";margin-right:7px}
 .topbar nav a[href="#/backup"]::before{content:"💾" / "";margin-right:7px}
