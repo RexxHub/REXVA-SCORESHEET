@@ -140,6 +140,11 @@ html body .topbar nav #setGroup #mBtn{position:static;display:block;width:calc(1
 html body .topbar nav #setGroup #mBtn::before{content:"\1F6E0\FE0F" / "";margin-right:7px}
 html body .topbar nav #setGroup #mBtn.on{background:#b3261e;color:#fff}
 html body .topbar nav #setGroup #mBtn[hidden]{display:none}
+@media screen and (max-width:900px){
+html body .topbar nav #setGroup[open]{position:fixed;top:96px;right:12px;z-index:80;box-sizing:border-box;width:min(230px,calc(100vw - 24px));max-height:calc(100vh - 170px);overflow-y:auto;margin:0;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--card);box-shadow:0 12px 30px #0008}
+html body .topbar nav #setGroup[open] > a{display:flex;width:100%;box-sizing:border-box;margin:2px 0!important;white-space:normal}
+html body .topbar nav #setGroup[open] #mBtn{width:100%;margin:2px 0;text-align:left}
+}
 @media screen and (min-width:901px){
 html body.nav-mini .topbar nav #setGroup summary{justify-content:center;padding:8px 0}
 html body.nav-mini .topbar nav #setGroup summary :is(.lbl),html body.nav-mini .topbar nav #setGroup summary::after{display:none}
